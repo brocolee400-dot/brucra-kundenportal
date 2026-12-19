@@ -1,0 +1,6 @@
+{
+  "name": "BRUCTA.DE Portal",
+  "description": "Kunden- und Admin-Portal für BRUCTA.DE zur Verwaltung von Aufträgen, Rechnungen, Dokumenten, Nachrichten und Finanzen mit PocketBase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
