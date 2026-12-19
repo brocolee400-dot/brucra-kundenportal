@@ -23,9 +23,18 @@ export const POCKETBASE_URL = getPocketBaseUrl();
 export const pb = new PocketBase(POCKETBASE_URL, new BaseAuthStore());
 pb.autoCancellation(false);
 
+export function parseBoolFlag(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+  }
+  return false;
+}
+
 function normalizeUser(record: Record<string, unknown>, collection: AuthCollection): PortalUser {
-  const isAdmin = record.is_admin === true;
-  const isCustomer = record.is_customer === true;
+  const isAdmin = parseBoolFlag(record.is_admin);
+  const isCustomer = parseBoolFlag(record.is_customer);
   const email = typeof record.email === 'string' ? record.email : '';
   const fallbackName = email ? email.split('@')[0] : 'Benutzer';
 
@@ -65,9 +74,9 @@ export async function authenticateWithPocketBase(
 
   try {
     const authData = await pb.collection('users').authWithPassword(normalizedEmail, password);
-    const authModel = (pb.authStore.record ?? authData.record ?? {}) as Record<string, unknown>;
-    const isAdmin = authModel.is_admin === true;
-    const isCustomer = authModel.is_customer === true;
+    const authModel = (authData.record ?? pb.authStore.record ?? {}) as Record<string, unknown>;
+    const isAdmin = parseBoolFlag(authModel.is_admin);
+    const isCustomer = parseBoolFlag(authModel.is_customer);
     const user = normalizeUser(authModel, 'users');
     return {
       user,

@@ -59,6 +59,7 @@ import {
   formatDateTime,
   formatSmartActivity,
   getErrorMessage,
+  parseBoolFlag,
   pb,
 } from '../lib/pocketbase';
 import {
@@ -119,7 +120,7 @@ export function AdminPortal({
   onLogout,
   onNotify,
 }: AdminPortalProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('customers');
+  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
 
@@ -189,7 +190,7 @@ export function AdminPortal({
     ]);
 
     if (usersRes.status === 'fulfilled') {
-      setCustomers(usersRes.value.items.filter((u) => u.is_admin !== true));
+      setCustomers(usersRes.value.items.filter((u) => !parseBoolFlag(u.is_admin)));
     } else {
       errors.push(`Kunden: ${getErrorMessage(usersRes.reason)}`);
     }
