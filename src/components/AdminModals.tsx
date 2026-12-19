@@ -117,8 +117,7 @@ export function CustomerModal({
           emailVisibility: true,
           password,
           passwordConfirm: password,
-          is_admin: false,
-          is_customer: true,
+          role: 'customer',
         });
         onNotify('Kunde wurde erfolgreich angelegt.', 'success');
       }

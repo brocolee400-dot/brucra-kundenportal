@@ -9,8 +9,7 @@ export interface PortalUser {
   collectionName: string;
   email: string;
   name: string;
-  is_admin?: boolean;
-  is_customer?: boolean;
+  role?: string;
   customer_number?: string;
   company?: string;
   phone?: string;
@@ -131,8 +130,7 @@ export interface AuthSession {
   user: PortalUser;
   collection: AuthCollection;
   token: string;
-  isAdmin: boolean;
-  isCustomer: boolean;
+  role: UserRole;
 }
 
 export type ThemeMode = 'light' | 'dark';

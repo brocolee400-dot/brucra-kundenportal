@@ -59,7 +59,7 @@ import {
   formatDateTime,
   formatSmartActivity,
   getErrorMessage,
-  parseBoolFlag,
+  normalizeRole,
   pb,
 } from '../lib/pocketbase';
 import {
@@ -190,7 +190,7 @@ export function AdminPortal({
     ]);
 
     if (usersRes.status === 'fulfilled') {
-      setCustomers(usersRes.value.items.filter((u) => !parseBoolFlag(u.is_admin)));
+      setCustomers(usersRes.value.items.filter((u) => normalizeRole(u.role) !== 'admin'));
     } else {
       errors.push(`Kunden: ${getErrorMessage(usersRes.reason)}`);
     }

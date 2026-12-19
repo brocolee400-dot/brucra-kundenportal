@@ -1,11 +1,11 @@
 [
   {
     "id": "_pb_users_auth_",
-    "listRule": "id = @request.auth.id || @request.auth.is_admin = true",
-    "viewRule": "id = @request.auth.id || @request.auth.is_admin = true",
-    "createRule": "@request.auth.is_admin = true || (@request.body.is_admin:isset = false && @request.body.is_customer:isset = false && @request.body.customer_number:isset = false && @request.body.plan:isset = false && @request.body.plan_price:isset = false && @request.body.account_status:isset = false && @request.body.next_billing_date:isset = false)",
-    "updateRule": "@request.auth.is_admin = true || (id = @request.auth.id && @request.body.is_admin:isset = false && @request.body.is_customer:isset = false && @request.body.customer_number:isset = false && @request.body.plan:isset = false && @request.body.plan_price:isset = false && @request.body.account_status:isset = false && @request.body.next_billing_date:isset = false)",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "id = @request.auth.id || @request.auth.role = \"admin\"",
+    "viewRule": "id = @request.auth.id || @request.auth.role = \"admin\"",
+    "createRule": "@request.auth.role = \"admin\" || (@request.body.role:isset = false && @request.body.customer_number:isset = false && @request.body.plan:isset = false && @request.body.plan_price:isset = false && @request.body.account_status:isset = false && @request.body.next_billing_date:isset = false)",
+    "updateRule": "@request.auth.role = \"admin\" || (id = @request.auth.id && @request.body.role:isset = false && @request.body.customer_number:isset = false && @request.body.plan:isset = false && @request.body.plan_price:isset = false && @request.body.account_status:isset = false && @request.body.next_billing_date:isset = false)",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "users",
     "type": "auth",
     "fields": [
@@ -115,21 +115,18 @@
       },
       {
         "hidden": false,
-        "id": "bool3304254982",
-        "name": "is_admin",
+        "id": "select1466534506",
+        "maxSelect": 1,
+        "name": "role",
         "presentable": false,
         "required": false,
         "system": false,
-        "type": "bool"
-      },
-      {
-        "hidden": false,
-        "id": "bool345045005",
-        "name": "is_customer",
-        "presentable": false,
-        "required": false,
-        "system": false,
-        "type": "bool"
+        "type": "select",
+        "values": [
+          "customer",
+          "kunde",
+          "admin"
+        ]
       },
       {
         "autogeneratePattern": "",
@@ -287,11 +284,11 @@
   },
   {
     "id": "pbc_3845127662",
-    "listRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "viewRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "createRule": "@request.auth.is_admin = true",
-    "updateRule": "@request.auth.is_admin = true",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "viewRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "createRule": "@request.auth.role = \"admin\"",
+    "updateRule": "@request.auth.role = \"admin\"",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "orders",
     "type": "base",
     "fields": [
@@ -489,11 +486,11 @@
   },
   {
     "id": "pbc_1781477269",
-    "listRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "viewRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "createRule": "@request.auth.is_admin = true",
-    "updateRule": "@request.auth.is_admin = true",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "viewRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "createRule": "@request.auth.role = \"admin\"",
+    "updateRule": "@request.auth.role = \"admin\"",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "invoices",
     "type": "base",
     "fields": [
@@ -692,11 +689,11 @@
   },
   {
     "id": "pbc_2729472648",
-    "listRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "viewRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "createRule": "@request.auth.is_admin = true",
-    "updateRule": "@request.auth.is_admin = true",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "viewRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "createRule": "@request.auth.role = \"admin\"",
+    "updateRule": "@request.auth.role = \"admin\"",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "documents",
     "type": "base",
     "fields": [
@@ -832,11 +829,11 @@
   },
   {
     "id": "pbc_3674349206",
-    "listRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "viewRule": "customer = @request.auth.id || @request.auth.is_admin = true",
-    "createRule": "(@request.auth.is_admin = true && @request.body.sender_role = \"admin\") || (@request.auth.id != \"\" && @request.body.customer = @request.auth.id && @request.body.sender_role = \"customer\")",
-    "updateRule": "@request.auth.is_admin = true || (customer = @request.auth.id && @request.body.body:isset = false && @request.body.sender_role:isset = false && @request.body.sender_name:isset = false && @request.body.customer:isset = false && @request.body.channel:isset = false && @request.body.read_by_admin:isset = false)",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "viewRule": "customer = @request.auth.id || @request.auth.role = \"admin\"",
+    "createRule": "(@request.auth.role = \"admin\" && @request.body.sender_role = \"admin\") || (@request.auth.id != \"\" && @request.body.customer = @request.auth.id && @request.body.sender_role = \"customer\")",
+    "updateRule": "@request.auth.role = \"admin\" || (customer = @request.auth.id && @request.body.body:isset = false && @request.body.sender_role:isset = false && @request.body.sender_name:isset = false && @request.body.customer:isset = false && @request.body.channel:isset = false && @request.body.read_by_admin:isset = false)",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "messages",
     "type": "base",
     "fields": [
@@ -971,11 +968,11 @@
   },
   {
     "id": "pbc_613872475",
-    "listRule": "@request.auth.is_admin = true",
-    "viewRule": "@request.auth.is_admin = true",
-    "createRule": "@request.auth.is_admin = true",
-    "updateRule": "@request.auth.is_admin = true",
-    "deleteRule": "@request.auth.is_admin = true",
+    "listRule": "@request.auth.role = \"admin\"",
+    "viewRule": "@request.auth.role = \"admin\"",
+    "createRule": "@request.auth.role = \"admin\"",
+    "updateRule": "@request.auth.role = \"admin\"",
+    "deleteRule": "@request.auth.role = \"admin\"",
     "name": "expenses",
     "type": "base",
     "fields": [

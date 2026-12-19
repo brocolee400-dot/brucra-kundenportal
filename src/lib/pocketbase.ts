@@ -1,5 +1,5 @@
 import PocketBase, {BaseAuthStore, ClientResponseError} from 'pocketbase';
-import type {AuthCollection, AuthSession, PortalUser} from '../types/portal';
+import type {AuthCollection, AuthSession, PortalUser, UserRole} from '../types/portal';
 
 const DEFAULT_PB_URL = 'https://pb-portal.bructa.de';
 
@@ -23,18 +23,21 @@ export const POCKETBASE_URL = getPocketBaseUrl();
 export const pb = new PocketBase(POCKETBASE_URL, new BaseAuthStore());
 pb.autoCancellation(false);
 
-export function parseBoolFlag(value: unknown): boolean {
-  if (value === true || value === 1) return true;
+export function normalizeRole(value: unknown): UserRole {
   if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    return normalized === 'true' || normalized === '1';
+    return value.trim().toLowerCase() === 'admin' ? 'admin' : 'customer';
   }
-  return false;
+  if (
+    Array.isArray(value) &&
+    value.some((item) => typeof item === 'string' && item.trim().toLowerCase() === 'admin')
+  ) {
+    return 'admin';
+  }
+  return 'customer';
 }
 
 function normalizeUser(record: Record<string, unknown>, collection: AuthCollection): PortalUser {
-  const isAdmin = parseBoolFlag(record.is_admin);
-  const isCustomer = parseBoolFlag(record.is_customer);
+  const role = normalizeRole(record.role);
   const email = typeof record.email === 'string' ? record.email : '';
   const fallbackName = email ? email.split('@')[0] : 'Benutzer';
 
@@ -47,8 +50,7 @@ function normalizeUser(record: Record<string, unknown>, collection: AuthCollecti
       typeof record.name === 'string' && record.name.trim()
         ? record.name.trim()
         : fallbackName,
-    is_admin: isAdmin,
-    is_customer: isCustomer,
+    role,
     customer_number: typeof record.customer_number === 'string' ? record.customer_number : undefined,
     company: typeof record.company === 'string' ? record.company : undefined,
     phone: typeof record.phone === 'string' ? record.phone : undefined,
@@ -75,15 +77,13 @@ export async function authenticateWithPocketBase(
   try {
     const authData = await pb.collection('users').authWithPassword(normalizedEmail, password);
     const authModel = (authData.record ?? pb.authStore.record ?? {}) as Record<string, unknown>;
-    const isAdmin = parseBoolFlag(authModel.is_admin);
-    const isCustomer = parseBoolFlag(authModel.is_customer);
     const user = normalizeUser(authModel, 'users');
+    const role = normalizeRole(user.role);
     return {
       user,
       collection: 'users',
       token: authData.token,
-      isAdmin,
-      isCustomer,
+      role,
     };
   } catch (err) {
     const isNetworkErr = err instanceof ClientResponseError ? err.status === 0 : false;

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {AuthSession, PortalUser, ThemeMode, ToastMessage} from './types/portal';
-import {pb, parseBoolFlag} from './lib/pocketbase';
+import {normalizeRole, pb} from './lib/pocketbase';
 import {AuthScreen} from './components/AuthScreen';
 import {CustomerPortal} from './components/CustomerPortal';
 import {AdminPortal} from './components/AdminPortal';
@@ -11,14 +11,8 @@ const LOGIN_PATH = '/';
 const ADMIN_PATH = '/portal/admin';
 const CUSTOMER_PATH = '/portal/kunde';
 
-function isAdminUser(user: PortalUser): boolean {
-  return parseBoolFlag(user.is_admin);
-}
-
 function getPortalPath(user: PortalUser): string {
-  if (isAdminUser(user)) return ADMIN_PATH;
-  if (parseBoolFlag(user.is_customer)) return CUSTOMER_PATH;
-  return CUSTOMER_PATH;
+  return normalizeRole(user.role) === 'admin' ? ADMIN_PATH : CUSTOMER_PATH;
 }
 
 function syncBrowserPath(target: string, push = false): void {
@@ -92,7 +86,7 @@ export default function App() {
       setSession(next);
       const targetPath = getPortalPath(next.user);
       syncBrowserPath(targetPath, true);
-      if (isAdminUser(next.user)) {
+      if (next.role === 'admin') {
         notify('Admin-Bereich geöffnet.', 'success');
       } else {
         notify(`Willkommen zurück, ${next.user.name}.`, 'success');
@@ -115,8 +109,7 @@ export default function App() {
             ...prev,
             user: {
               ...updatedUser,
-              is_admin: prev.user.is_admin,
-              is_customer: prev.user.is_customer,
+              role: prev.user.role,
             },
           }
         : prev,
@@ -128,7 +121,7 @@ export default function App() {
     content = (
       <AuthScreen onAuthenticated={handleAuthenticated} theme={theme} onThemeChange={setTheme} />
     );
-  } else if (isAdminUser(session.user)) {
+  } else if (session.role === 'admin') {
     content = (
       <AdminPortal
         session={session}
@@ -139,7 +132,7 @@ export default function App() {
       />
     );
   } else {
-    // Handles is_customer === true as well as the fallback when both flags are false/unset.
+    // Handles 'kunde', 'customer', empty, or unknown role safely.
     content = (
       <CustomerPortal
         session={session}
