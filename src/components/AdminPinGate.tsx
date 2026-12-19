@@ -173,7 +173,7 @@ export function AdminPinGate({
 
   return (
     <AuthSplitFrame theme={theme} onThemeChange={onThemeChange}>
-      <div className="inline-flex items-center justify-center w-12 h-12 rounded-[14px] bg-[#0C254A] dark:bg-[#163664] text-amber-400 mb-5">
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-[14px] bg-[#0C254A] dark:bg-[#163664] text-[#FF6B00] mb-5">
         <Lock className="w-5 h-5" />
       </div>
 
@@ -246,7 +246,7 @@ export function AdminPinGate({
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird gespeichert...' : 'PIN speichern & Admin öffnen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}
@@ -313,7 +313,7 @@ export function AdminPinGate({
             <button
               type="submit"
               disabled={busy || isLocked || !status}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird geprüft...' : 'Admin öffnen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}

@@ -535,7 +535,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
               step="5"
               value={status === 'completed' ? 100 : progress}
               onChange={(e) => setProgress(Number(e.target.value))}
-              className="w-full mt-2.5 accent-[#F59E0B]"
+              className="w-full mt-2.5 accent-[#FF6B00]"
             />
           </div>
           <div>

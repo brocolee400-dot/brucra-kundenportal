@@ -535,7 +535,7 @@ export function CustomerPortal({
             <KpiCard
               label="Abgeschlossen"
               value={completedOrders.length}
-              tone="amber"
+              tone="orange"
               icon={<CheckCircle2 className="w-5 h-5" />}
               subtext="Dokumentiert im Portal"
             />
@@ -561,7 +561,7 @@ export function CustomerPortal({
                     className={
                       nextDueInvoice.status === 'overdue'
                         ? 'font-semibold text-[#DC2626] dark:text-rose-400'
-                        : 'font-semibold text-amber-700 dark:text-amber-300'
+                        : 'font-semibold text-[#EA580C] dark:text-[#FF8A33]'
                     }
                   >
                     {formatRelativeDue(nextDueInvoice.due_at)}
@@ -748,7 +748,7 @@ export function CustomerPortal({
                     onClick={() => setOrderFilter(value)}
                     className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                       orderFilter === value
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                        ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                         : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                     }`}
                   >
@@ -763,7 +763,7 @@ export function CustomerPortal({
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="Auftrag oder Objekt suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -861,7 +861,7 @@ export function CustomerPortal({
                   onClick={() => setInvoiceFilter(value)}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                     invoiceFilter === value
-                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                      ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                       : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                   }`}
                 >
@@ -925,7 +925,7 @@ export function CustomerPortal({
                               <button
                                 type="button"
                                 onClick={() => setPaymentInvoice(inv)}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 transition-colors whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6B00] hover:bg-[#E65F00] text-white transition-colors whitespace-nowrap"
                               >
                                 Bezahlen
                               </button>
@@ -964,7 +964,7 @@ export function CustomerPortal({
                       onClick={() => setDocCategory(cat)}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                         docCategory === cat
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                           : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -980,7 +980,7 @@ export function CustomerPortal({
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Dokument suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -1053,7 +1053,7 @@ export function CustomerPortal({
                       <div
                         className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                           isOwn
-                            ? 'bg-[#0A1F44] dark:bg-[#F59E0B] text-white dark:text-slate-950 rounded-br-sm'
+                            ? 'bg-[#0A1F44] dark:bg-[#FF6B00] text-white rounded-br-sm'
                             : 'bg-white dark:bg-[#0E2748] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
                         }`}
                       >

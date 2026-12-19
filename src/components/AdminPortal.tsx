@@ -891,7 +891,7 @@ export function AdminPortal({
   }, [totalPages, safePage]);
 
   const filterSelectClass =
-    'rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#F59E0B] focus:outline-none transition-colors';
+    'rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#FF6B00] focus:outline-none transition-colors';
 
   return (
     <WorkspaceShell
@@ -994,7 +994,7 @@ export function AdminPortal({
                           onChange={(e) =>
                             setVisibleCols((prev) => ({...prev, [key]: e.target.checked}))
                           }
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#F59E0B]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
                         />
                         {label}
                       </label>
@@ -1005,7 +1005,7 @@ export function AdminPortal({
                           type="checkbox"
                           checked={compactRows}
                           onChange={(e) => setCompactRows(e.target.checked)}
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#F59E0B]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
                         />
                         Kompakte Zeilen
                       </label>
@@ -1032,7 +1032,7 @@ export function AdminPortal({
             <KpiCard
               label="Aktive Kunden"
               value={activeCustomers.length}
-              tone="amber"
+              tone="orange"
               icon={<ShieldCheck className="w-5 h-5" />}
               subtext={activeShareText}
             />
@@ -1059,7 +1059,7 @@ export function AdminPortal({
               subtext={
                 unpaidInvoices.length > 0 ? (
                   <>
-                    <span className="font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                    <span className="font-semibold text-[#EA580C] dark:text-[#FF8A33] tabular-nums">
                       {formatCurrencyCompact(totalOpenAmount)} offen
                     </span>{' '}
                     fällig
@@ -1094,7 +1094,7 @@ export function AdminPortal({
                       }}
                       className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                           : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1102,7 +1102,7 @@ export function AdminPortal({
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                            ? 'bg-[#FF6B00]/20 text-[#9A3412] dark:text-[#FFA45B]'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -1124,7 +1124,7 @@ export function AdminPortal({
                     setPage(1);
                   }}
                   placeholder="Name, E-Mail oder Firma suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
 
@@ -1195,7 +1195,7 @@ export function AdminPortal({
                 {hasActiveCustomerFilters && (
                   <span
                     aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[#F59E0B] -mr-0.5"
+                    className="w-2 h-2 rounded-full bg-[#FF6B00] -mr-0.5"
                   />
                 )}
               </button>
@@ -1282,7 +1282,7 @@ export function AdminPortal({
                           checked={allOnPageSelected}
                           onChange={toggleSelectAllOnPage}
                           aria-label="Alle Kunden auf dieser Seite auswählen"
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#F59E0B]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
                         />
                       </th>
                       <th className="py-3 px-3">
@@ -1327,7 +1327,7 @@ export function AdminPortal({
                               checked={checked}
                               onChange={() => toggleSelectOne(c.id)}
                               aria-label={`${c.name} auswählen`}
-                              className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#F59E0B]"
+                              className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
                             />
                           </td>
                           <td className={`${rowPadY} px-3`}>
@@ -1495,7 +1495,7 @@ export function AdminPortal({
                       onClick={() => setPage(item)}
                       className={`w-8 h-8 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
                         item === safePage
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                           : 'border-transparent text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1570,7 +1570,7 @@ export function AdminPortal({
             <KpiCard
               label="Offene Aufträge"
               value={openOrders.length}
-              tone="amber"
+              tone="orange"
               icon={<FileText className="w-5 h-5" />}
               delta={overdueOrdersCount > 0 ? `${overdueOrdersCount} überfällig` : undefined}
               deltaTone="danger"
@@ -1713,7 +1713,7 @@ export function AdminPortal({
                 onClick={() => setOrderView('kanban')}
                 className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
                   orderView === 'kanban'
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                    ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                     : 'border-transparent text-[#475569] dark:text-slate-300'
                 }`}
               >
@@ -1724,7 +1724,7 @@ export function AdminPortal({
                 onClick={() => setOrderView('list')}
                 className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
                   orderView === 'list'
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                    ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                     : 'border-transparent text-[#475569] dark:text-slate-300'
                 }`}
               >
@@ -1800,7 +1800,7 @@ export function AdminPortal({
                               }}
                               className="text-left min-w-0"
                             >
-                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
+                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-[#FF6B00] transition-colors">
                                 {order.title}
                               </p>
                               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
@@ -1979,7 +1979,7 @@ export function AdminPortal({
                       onClick={() => setInvoiceFilter(val)}
                       className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                           : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1987,7 +1987,7 @@ export function AdminPortal({
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                            ? 'bg-[#FF6B00]/20 text-[#9A3412] dark:text-[#FFA45B]'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -2005,7 +2005,7 @@ export function AdminPortal({
                   value={invoiceSearch}
                   onChange={(e) => setInvoiceSearch(e.target.value)}
                   placeholder="Nummer oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -2203,7 +2203,7 @@ export function AdminPortal({
                       onClick={() => setDocCategory(cat)}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                         docCategory === cat
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
                           : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -2219,7 +2219,7 @@ export function AdminPortal({
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Dokument oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -2303,7 +2303,7 @@ export function AdminPortal({
             <KpiCard
               label="Ausgaben"
               value={formatCurrencyCompact(totalExpenses)}
-              tone="amber"
+              tone="orange"
               icon={<TrendingUp className="w-5 h-5" />}
             />
             <KpiCard
@@ -2332,7 +2332,7 @@ export function AdminPortal({
                   Einnahmen
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B]" aria-hidden="true" />
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#FF6B00]" aria-hidden="true" />
                   Ausgaben
                 </span>
               </div>
@@ -2351,7 +2351,7 @@ export function AdminPortal({
                       />
                       <div
                         title={`Ausgaben ${bucket.label}: ${formatCurrency(bucket.expense)}`}
-                        className="w-3.5 sm:w-5 rounded-t-md bg-[#F59E0B] min-h-[3px]"
+                        className="w-3.5 sm:w-5 rounded-t-md bg-[#FF6B00] min-h-[3px]"
                         style={{height: `${bucket.expense > 0 ? Math.max(6, expPct) : 2}%`}}
                       />
                     </div>
@@ -2464,7 +2464,7 @@ export function AdminPortal({
                     value={chatSearch}
                     onChange={(e) => setChatSearch(e.target.value)}
                     placeholder="Kunde suchen..."
-                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#061325] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#061325] focus:border-[#F59E0B] focus:outline-none"
+                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#061325] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#061325] focus:border-[#FF6B00] focus:outline-none"
                   />
                 </div>
               </div>
@@ -2494,7 +2494,7 @@ export function AdminPortal({
                               {t.customer.name}
                             </span>
                             {t.unread > 0 && (
-                              <span className="bg-[#F59E0B] text-slate-950 text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
+                              <span className="bg-[#FF6B00] text-white text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
                                 {t.unread}
                               </span>
                             )}
@@ -2550,7 +2550,7 @@ export function AdminPortal({
                             <div
                               className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                 isAdminMsg
-                                  ? 'bg-[#0A1F44] dark:bg-[#F59E0B] text-white dark:text-slate-950 rounded-br-sm'
+                                  ? 'bg-[#0A1F44] dark:bg-[#FF6B00] text-white rounded-br-sm'
                                   : 'bg-white dark:bg-[#0E2748] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
                               }`}
                             >

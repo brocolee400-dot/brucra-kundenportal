@@ -11,8 +11,8 @@
   --color-bructa-navy-dark: #0a1f44;
   --color-bructa-navy-active: #122d52;
   --color-bructa-navy-card: #0c2548;
-  --color-bructa-gold: #f59e0b;
-  --color-bructa-gold-hover: #d97706;
+  --color-bructa-orange: #ff6b00;
+  --color-bructa-orange-hover: #e65f00;
   --color-bructa-blue: #2563eb;
   --color-bructa-teal: #00c2a8;
   --color-bructa-canvas: #f4f6f9;
@@ -54,7 +54,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #f59e0b;
+    outline: 2px solid #ff6b00;
     outline-offset: 2px;
   }
 

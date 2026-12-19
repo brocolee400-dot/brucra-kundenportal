@@ -43,7 +43,7 @@ export function AuthSplitFrame({theme, onThemeChange, children}: AuthSplitFrameP
           <h1 className="text-4xl font-bold tracking-tight text-white leading-[1.12]">
             Alles im Blick.
             <br />
-            <span className="text-amber-400">Alles im Griff.</span>
+            <span className="text-[#FF8A2B]">Alles im Griff.</span>
           </h1>
           <p className="mt-4 text-sm text-slate-200 leading-relaxed">
             Ein zentrales Portal für Kunden und Team. Aufträge, Protokolle, Rechnungen und
@@ -226,7 +226,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
                 <button
                   type="button"
                   onClick={() => switchMode('reset')}
-                  className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                  className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#FF6B00] transition-colors"
                 >
                   Passwort vergessen?
                 </button>
@@ -266,7 +266,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird angemeldet...' : 'Einloggen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}
@@ -278,7 +278,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className="text-[#0A1F44] dark:text-white font-semibold hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+              className="text-[#0A1F44] dark:text-white font-semibold hover:text-[#FF6B00] transition-colors"
             >
               Kundenkonto erstellen
             </button>
@@ -400,7 +400,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Konto wird erstellt...' : 'Konto anlegen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}
@@ -463,7 +463,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird gesendet...' : 'Reset-Link anfordern'}</span>
             </button>

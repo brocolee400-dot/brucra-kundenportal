@@ -232,13 +232,13 @@ export function OrderStatusLabel({status}: {status: OrderStatus}) {
   }
 }
 
-export type KpiTone = 'navy' | 'amber' | 'blue' | 'peach';
+export type KpiTone = 'navy' | 'orange' | 'blue' | 'peach';
 
 const KPI_ICON_TONES: Record<KpiTone, string> = {
   navy: 'bg-[#0C254A] dark:bg-[#163664] text-white',
-  amber: 'bg-[#F59E0B] text-slate-950',
+  orange: 'bg-[#FF6B00] text-white',
   blue: 'bg-[#2563EB] text-white',
-  peach: 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400',
+  peach: 'bg-[#FFEAD7] dark:bg-[#FF6B00]/18 text-[#FF6B00] dark:text-[#FF8A33]',
 };
 
 interface KpiCardProps {
@@ -264,7 +264,7 @@ export function KpiCard({
     deltaTone === 'positive'
       ? 'text-[#16A34A] dark:text-emerald-400'
       : deltaTone === 'warning'
-        ? 'text-amber-700 dark:text-amber-300'
+        ? 'text-[#EA580C] dark:text-[#FF8A33]'
         : deltaTone === 'danger'
           ? 'text-[#DC2626] dark:text-rose-400'
           : 'text-[#64748B] dark:text-slate-400';
@@ -305,7 +305,7 @@ export function ProgressBar({value, className = 'w-28'}: {value: number; classNa
           className={`h-full rounded-full transition-transform duration-200 origin-left ${
             clamped === 100
               ? 'bg-[#16A34A] dark:bg-emerald-400'
-              : 'bg-gradient-to-r from-[#F59E0B] to-[#2563EB]'
+              : 'bg-gradient-to-r from-[#FF6B00] to-[#2563EB]'
           }`}
           style={{transform: `scaleX(${clamped / 100})`}}
         />
@@ -509,7 +509,7 @@ export function ProtectedDownloadButton({
 
   const classes =
     variant === 'primary'
-      ? 'bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 border border-transparent'
+      ? 'bg-[#FF6B00] hover:bg-[#E65F00] text-white border border-transparent'
       : 'bg-white dark:bg-slate-800/80 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#1E293B] dark:text-slate-100 border border-[#DCE2EC] dark:border-slate-700';
 
   return (
@@ -651,22 +651,22 @@ export function WorkspaceShell({
               aria-current={active ? 'page' : undefined}
               className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border text-[13.5px] font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  ? 'bg-[#FF6B00]/15 text-[#FF8A2B] border-[#FF6B00]/30'
                   : 'border-transparent text-[#CBD5E1] hover:text-white hover:bg-white/6'
               }`}
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#F59E0B]"
+                  className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#FF6B00]"
                 />
               )}
-              <span className={`shrink-0 ${active ? 'text-amber-400' : 'text-[#8FA3BF]'}`}>
+              <span className={`shrink-0 ${active ? 'text-[#FF8A2B]' : 'text-[#8FA3BF]'}`}>
                 {item.icon}
               </span>
               <span className="truncate">{item.label}</span>
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="ml-auto bg-[#F59E0B] text-slate-950 text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full leading-none shrink-0">
+                <span className="ml-auto bg-[#FF6B00] text-white text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full leading-none shrink-0">
                   {item.count}
                 </span>
               )}
@@ -685,7 +685,7 @@ export function WorkspaceShell({
             }}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#0C2548]/90 hover:bg-[#102F5A] border border-white/8 text-left transition-colors"
           >
-            <Headphones className="w-4 h-4 text-amber-400 shrink-0" />
+            <Headphones className="w-4 h-4 text-[#FF6B00] shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">Hilfe & Support</p>
               <p className="text-[11px] text-[#8FA3BF] truncate">Antwort innerhalb von 24h</p>
@@ -777,7 +777,7 @@ export function WorkspaceShell({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#0B203B] border border-[#E5E9F0] dark:border-slate-700/70 pl-9 pr-12 py-2 text-xs text-[#0F172A] dark:text-slate-100 placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#0D2545] focus:border-[#F59E0B] focus:outline-none transition-colors"
+                className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#0B203B] border border-[#E5E9F0] dark:border-slate-700/70 pl-9 pr-12 py-2 text-xs text-[#0F172A] dark:text-slate-100 placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#0D2545] focus:border-[#FF6B00] focus:outline-none transition-colors"
               />
               <kbd className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded px-1.5 py-0.5">
                 ⌘K
@@ -800,7 +800,7 @@ export function WorkspaceShell({
                 {unreadNotifications > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F59E0B] ring-2 ring-white dark:ring-[#07182E]"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FF6B00] ring-2 ring-white dark:ring-[#07182E]"
                   />
                 )}
               </button>
@@ -867,16 +867,16 @@ export const CARD_CLASS =
   'rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-800/90 shadow-[0_1px_2px_rgba(10,31,68,0.04)]';
 
 export const INPUT_CLASS =
-  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#F59E0B] focus:outline-none transition-colors';
+  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none transition-colors';
 
 export const SELECT_CLASS =
-  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:border-[#F59E0B] focus:outline-none transition-colors';
+  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:border-[#FF6B00] focus:outline-none transition-colors';
 
 export const LABEL_CLASS =
   'block text-xs font-semibold text-[#334155] dark:text-slate-300 mb-1.5';
 
 export const PRIMARY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 shadow-xs';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 shadow-xs';
 
 export const NAVY_BTN_CLASS =
   'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A1F44] hover:bg-[#102E63] dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50';
