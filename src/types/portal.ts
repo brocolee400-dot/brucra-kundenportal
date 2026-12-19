@@ -1,5 +1,5 @@
 export type UserRole = 'customer' | 'admin';
-export type AuthCollection = 'users' | '_superusers';
+export type AuthCollection = 'users';
 export type PlanName = 'STARTER' | 'KOMPLETT' | 'PRO';
 export type AccountStatus = 'active' | 'paused';
 
@@ -9,7 +9,8 @@ export interface PortalUser {
   collectionName: string;
   email: string;
   name: string;
-  role: UserRole;
+  is_admin?: boolean;
+  is_customer?: boolean;
   customer_number?: string;
   company?: string;
   phone?: string;
@@ -131,6 +132,7 @@ export interface AuthSession {
   collection: AuthCollection;
   token: string;
   isAdmin: boolean;
+  isCustomer: boolean;
 }
 
 export type ThemeMode = 'light' | 'dark';

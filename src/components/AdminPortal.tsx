@@ -189,7 +189,7 @@ export function AdminPortal({
     ]);
 
     if (usersRes.status === 'fulfilled') {
-      setCustomers(usersRes.value.items.filter((u) => u.role !== 'admin'));
+      setCustomers(usersRes.value.items.filter((u) => u.is_admin !== true));
     } else {
       errors.push(`Kunden: ${getErrorMessage(usersRes.reason)}`);
     }

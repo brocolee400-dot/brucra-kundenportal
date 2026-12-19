@@ -2,7 +2,6 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {AuthSession, PortalUser, ThemeMode, ToastMessage} from './types/portal';
 import {pb} from './lib/pocketbase';
 import {AuthScreen} from './components/AuthScreen';
-import {AdminPinGate} from './components/AdminPinGate';
 import {CustomerPortal} from './components/CustomerPortal';
 import {AdminPortal} from './components/AdminPortal';
 import {ToastStack} from './components/ui';
@@ -21,9 +20,8 @@ function readInitialTheme(): ThemeMode {
 
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
-  // Session & admin gate tokens remain strictly in React memory (never persisted to storage).
+  // Session tokens remain strictly in React memory (never persisted to storage).
   const [session, setSession] = useState<AuthSession | null>(null);
-  const [adminGateToken, setAdminGateToken] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const toastIdRef = useRef(0);
 
@@ -53,9 +51,8 @@ export default function App() {
   const handleAuthenticated = useCallback(
     (next: AuthSession) => {
       setSession(next);
-      setAdminGateToken(null);
-      if (next.isAdmin) {
-        notify('Admin erkannt. Bitte PIN bestätigen.', 'info');
+      if (next.user.is_admin === true) {
+        notify('Admin-Bereich geöffnet.', 'success');
       } else {
         notify(`Willkommen zurück, ${next.user.name}.`, 'success');
       }
@@ -66,12 +63,22 @@ export default function App() {
   const handleLogout = useCallback(() => {
     pb.authStore.clear();
     setSession(null);
-    setAdminGateToken(null);
     notify('Abgemeldet.', 'info');
   }, [notify]);
 
   const handleUserUpdated = useCallback((updatedUser: PortalUser) => {
-    setSession((prev) => (prev ? {...prev, user: updatedUser} : prev));
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            user: {
+              ...updatedUser,
+              is_admin: prev.user.is_admin,
+              is_customer: prev.user.is_customer,
+            },
+          }
+        : prev,
+    );
   }, []);
 
   let content: React.ReactNode;
@@ -79,20 +86,7 @@ export default function App() {
     content = (
       <AuthScreen onAuthenticated={handleAuthenticated} theme={theme} onThemeChange={setTheme} />
     );
-  } else if (session.isAdmin && !adminGateToken) {
-    content = (
-      <AdminPinGate
-        session={session}
-        theme={theme}
-        onThemeChange={setTheme}
-        onVerified={(token) => {
-          setAdminGateToken(token);
-          notify('Admin-Bereich geöffnet.', 'success');
-        }}
-        onCancel={handleLogout}
-      />
-    );
-  } else if (session.isAdmin) {
+  } else if (session.user.is_admin === true) {
     content = (
       <AdminPortal
         session={session}
@@ -103,6 +97,7 @@ export default function App() {
       />
     );
   } else {
+    // Handles both is_customer === true and fallback when both flags are false/unset.
     content = (
       <CustomerPortal
         session={session}

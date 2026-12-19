@@ -1,5 +1,5 @@
 import PocketBase, {BaseAuthStore, ClientResponseError} from 'pocketbase';
-import type {AuthCollection, AuthSession, PortalUser, UserRole} from '../types/portal';
+import type {AuthCollection, AuthSession, PortalUser} from '../types/portal';
 
 const DEFAULT_PB_URL = 'https://pb-portal.bructa.de';
 
@@ -24,9 +24,8 @@ export const pb = new PocketBase(POCKETBASE_URL, new BaseAuthStore());
 pb.autoCancellation(false);
 
 function normalizeUser(record: Record<string, unknown>, collection: AuthCollection): PortalUser {
-  const isSuper = collection === '_superusers';
-  const rawRole = record.role;
-  const role: UserRole = isSuper || rawRole === 'admin' ? 'admin' : 'customer';
+  const isAdmin = record.is_admin === true;
+  const isCustomer = record.is_customer === true;
   const email = typeof record.email === 'string' ? record.email : '';
   const fallbackName = email ? email.split('@')[0] : 'Benutzer';
 
@@ -35,8 +34,12 @@ function normalizeUser(record: Record<string, unknown>, collection: AuthCollecti
     collectionId: String(record.collectionId ?? ''),
     collectionName: String(record.collectionName ?? collection),
     email,
-    name: typeof record.name === 'string' && record.name.trim() ? record.name.trim() : isSuper ? 'Administrator' : fallbackName,
-    role,
+    name:
+      typeof record.name === 'string' && record.name.trim()
+        ? record.name.trim()
+        : fallbackName,
+    is_admin: isAdmin,
+    is_customer: isCustomer,
     customer_number: typeof record.customer_number === 'string' ? record.customer_number : undefined,
     company: typeof record.company === 'string' ? record.company : undefined,
     phone: typeof record.phone === 'string' ? record.phone : undefined,
@@ -62,37 +65,25 @@ export async function authenticateWithPocketBase(
 
   try {
     const authData = await pb.collection('users').authWithPassword(normalizedEmail, password);
-    const user = normalizeUser(authData.record as Record<string, unknown>, 'users');
+    const authModel = (pb.authStore.record ?? authData.record ?? {}) as Record<string, unknown>;
+    const isAdmin = authModel.is_admin === true;
+    const isCustomer = authModel.is_customer === true;
+    const user = normalizeUser(authModel, 'users');
     return {
       user,
       collection: 'users',
       token: authData.token,
-      isAdmin: user.role === 'admin',
+      isAdmin,
+      isCustomer,
     };
-  } catch (userError) {
-    // Only fall back to _superusers on credential rejection (400/404), not network failure.
-    const isNetworkErr =
-      userError instanceof ClientResponseError ? userError.status === 0 : false;
+  } catch (err) {
+    const isNetworkErr = err instanceof ClientResponseError ? err.status === 0 : false;
     if (isNetworkErr) {
       throw new Error(
         `Verbindung zu ${new URL(POCKETBASE_URL).host} fehlgeschlagen. Bitte Netzwerk oder Server prüfen.`,
       );
     }
-
-    try {
-      const superData = await pb
-        .collection('_superusers')
-        .authWithPassword(normalizedEmail, password);
-      const user = normalizeUser(superData.record as Record<string, unknown>, '_superusers');
-      return {
-        user,
-        collection: '_superusers',
-        token: superData.token,
-        isAdmin: true,
-      };
-    } catch {
-      throw new Error('E-Mail oder Passwort ist ungültig.');
-    }
+    throw new Error('E-Mail oder Passwort ist ungültig.');
   }
 }
 
