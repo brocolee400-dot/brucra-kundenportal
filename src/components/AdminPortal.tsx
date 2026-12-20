@@ -25,19 +25,15 @@ import {
   Mail,
   MessageSquare,
   MoreHorizontal,
-  Newspaper,
   Pencil,
   Plus,
-  Radar,
   Receipt,
   RefreshCw,
-  Scale,
   Search,
   Send,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Tag,
   Trash2,
   TrendingUp,
   UserPlus,
@@ -60,8 +56,6 @@ import {
   type PaymentStatus,
   type PlanName,
   type PortalUser,
-  type RadarEntry,
-  type RadarSection,
   type ThemeMode,
   type ToastMessage,
 } from '../types/portal';
@@ -130,89 +124,8 @@ const TAB_TITLES: Record<AdminTab, string> = {
   documents: 'Dokumente',
   messages: 'Nachrichten',
   finance: 'Finanzen',
-  radar_news: 'Radar · News',
-  radar_pricing: 'Radar · Pricing',
-  radar_laws: 'Radar · Gesetze & DSGVO',
   settings: 'Einstellungen',
 };
-
-const RADAR_STORAGE_KEY = 'bructa_radar_entries';
-
-const DEFAULT_RADAR_ENTRIES: RadarEntry[] = [
-  {
-    id: 'rn-1',
-    section: 'radar_news',
-    title: 'PocketBase Multi-Tenant Automation (Docker + Caddy)',
-    summary:
-      'Jeder Tenant erhält einen isolierten Container pb-{slug} mit automatischem TLS unter https://pb-{slug}.bructa.de.',
-    source: 'Intern · Infrastruktur',
-    impact: 'Hoch',
-    date: '2026-12-15',
-  },
-  {
-    id: 'rn-2',
-    section: 'radar_news',
-    title: 'Handwerk & Facility Management Digitalisierung 2026',
-    summary:
-      'Nachfrage nach mobilen Abnahmeprotokollen und automatisierten Monatsrechnungen steigt im DACH-Mittelstand weiter.',
-    source: 'Branchenreport',
-    impact: 'Mittel',
-    date: '2026-12-10',
-  },
-  {
-    id: 'rp-1',
-    section: 'radar_pricing',
-    title: 'Tarif-Struktur: STANDALONE / COMPLETE / TEAM',
-    summary:
-      'Aktuelle Positionierung: STANDALONE (49 €), COMPLETE (99 €), TEAM (179 €) netto pro Monat mit 14 Tagen Testphase.',
-    source: 'BRUCTA Preismodell',
-    impact: 'Hoch',
-    date: '2026-12-12',
-  },
-  {
-    id: 'rp-2',
-    section: 'radar_pricing',
-    title: 'SEPA-Lastschrift vs. Überweisung',
-    summary:
-      'SEPA-Mandate reduzieren Zahlungsausfälle und Mahnaufwand um über 60 % bei laufenden COMPLETE- und TEAM-Abos.',
-    source: 'Finanzanalyse',
-    impact: 'Info',
-    date: '2026-12-05',
-  },
-  {
-    id: 'rl-1',
-    section: 'radar_laws',
-    title: 'DSGVO-Auftragsverarbeitung & Datenlöschung nach Kündigung',
-    summary:
-      'Bei Abo-Kündigung bleibt der Zugang bis Monatsende aktiv; automatisierte Tenant-Datenlöschung erfolgt nach 30 Tagen.',
-    source: 'DSGVO Art. 17 / 28',
-    impact: 'Hoch',
-    date: '2026-12-14',
-  },
-  {
-    id: 'rl-2',
-    section: 'radar_laws',
-    title: 'E-Rechnungspflicht (EN 16931) B2B Deutschland',
-    summary:
-      'Für alle B2B-Rechnungen im Inland sind Rechnungs-E-Mail, USt-ID/Steuernummer und vollständige Rechnungsadresse erforderlich.',
-    source: 'UStG § 14',
-    impact: 'Hoch',
-    date: '2026-12-01',
-  },
-];
-
-function loadInitialRadarEntries(): RadarEntry[] {
-  try {
-    const raw = window.localStorage.getItem(RADAR_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return DEFAULT_RADAR_ENTRIES;
-}
 
 type CustomerSegment = 'all' | 'active' | 'trial' | 'overdue' | 'canceled';
 type CustomerSort = 'newest' | 'oldest' | 'name_asc' | 'name_desc';
@@ -270,13 +183,6 @@ export function AdminPortal({
   const [sendingReply, setSendingReply] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // Radar & Settings state
-  const [radarEntries, setRadarEntries] = useState<RadarEntry[]>(loadInitialRadarEntries);
-  const [radarTitle, setRadarTitle] = useState('');
-  const [radarSummary, setRadarSummary] = useState('');
-  const [radarSource, setRadarSource] = useState('');
-  const [radarImpact, setRadarImpact] = useState<'Hoch' | 'Mittel' | 'Info'>('Mittel');
-
   // Modals
   const [detailCustomer, setDetailCustomer] = useState<PortalUser | null>(null);
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
@@ -331,14 +237,6 @@ export function AdminPortal({
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(RADAR_STORAGE_KEY, JSON.stringify(radarEntries));
-    } catch {
-      // Ignore storage write errors
-    }
-  }, [radarEntries]);
 
   // Realtime messages inbox
   useEffect(() => {
@@ -995,28 +893,6 @@ export function AdminPortal({
     }
   }
 
-  function handleAddRadarEntry(section: RadarSection, e: FormEvent) {
-    e.preventDefault();
-    if (!radarTitle.trim() || !radarSummary.trim()) {
-      onNotify('Bitte Titel und Zusammenfassung ausfüllen.', 'error');
-      return;
-    }
-    const next: RadarEntry = {
-      id: `${section}-${Date.now()}`,
-      section,
-      title: radarTitle.trim().slice(0, 140),
-      summary: radarSummary.trim().slice(0, 500),
-      source: radarSource.trim().slice(0, 80) || 'Admin Notiz',
-      impact: radarImpact,
-      date: new Date().toISOString().slice(0, 10),
-    };
-    setRadarEntries((prev) => [next, ...prev]);
-    setRadarTitle('');
-    setRadarSummary('');
-    setRadarSource('');
-    onNotify('Radar-Eintrag hinzugefügt.', 'success');
-  }
-
   const navItems: NavItem[] = [
     {id: 'dashboard', label: 'Übersicht', icon: <LayoutGrid className="w-[17px] h-[17px]" />},
     {
@@ -1042,16 +918,6 @@ export function AdminPortal({
       count: totalUnreadMessages,
     },
     {id: 'finance', label: 'Finanzen', icon: <BarChart3 className="w-[17px] h-[17px]" />},
-    {
-      id: 'radar',
-      label: 'Radar',
-      icon: <Radar className="w-[17px] h-[17px]" />,
-      children: [
-        {id: 'radar_news', label: 'radar_news', icon: <Newspaper className="w-3.5 h-3.5" />},
-        {id: 'radar_pricing', label: 'radar_pricing', icon: <Tag className="w-3.5 h-3.5" />},
-        {id: 'radar_laws', label: 'radar_laws', icon: <Scale className="w-3.5 h-3.5" />},
-      ],
-    },
     {id: 'settings', label: 'Einstellungen', icon: <Settings className="w-[17px] h-[17px]" />},
     {
       id: 'system_status',
@@ -3109,145 +2975,6 @@ export function AdminPortal({
                 </>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== RADAR (news / pricing / laws) ==================== */}
-      {(activeTab === 'radar_news' ||
-        activeTab === 'radar_pricing' ||
-        activeTab === 'radar_laws') && (
-        <div className="space-y-5">
-          <div>
-            <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
-              {TAB_TITLES[activeTab]}
-            </h1>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-              {activeTab === 'radar_news'
-                ? 'Markt-, Plattform- und Infrastruktur-Updates für BRUCTA.'
-                : activeTab === 'radar_pricing'
-                  ? 'Tarif-Benchmarks, Margen und Abrechnungsmodelle (STANDALONE / COMPLETE / TEAM).'
-                  : 'Rechtliche Vorgaben, DSGVO-Löschfristen und E-Rechnungs-Compliance.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-7 space-y-4">
-              {radarEntries
-                .filter((entry) => entry.section === activeTab)
-                .map((entry) => (
-                  <article key={entry.id} className={`${CARD_CLASS} p-5 space-y-2.5`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                              entry.impact === 'Hoch'
-                                ? 'bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA]'
-                                : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#475569] dark:text-slate-300'
-                            }`}
-                          >
-                            {entry.impact}
-                          </span>
-                          <span className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
-                            {formatDate(entry.date)}
-                            {entry.source ? ` · ${entry.source}` : ''}
-                          </span>
-                        </div>
-                        <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                          {entry.title}
-                        </h2>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRadarEntries((prev) => prev.filter((item) => item.id !== entry.id))
-                        }
-                        aria-label="Radar-Eintrag entfernen"
-                        className={`${ICON_BTN_CLASS} hover:text-[#DC2626] dark:hover:text-rose-400`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <p className="text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
-                      {entry.summary}
-                    </p>
-                  </article>
-                ))}
-            </div>
-
-            <section className={`lg:col-span-5 ${CARD_CLASS} p-5`}>
-              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                Neuen Radar-Eintrag erfassen
-              </h2>
-              <form
-                onSubmit={(e) => handleAddRadarEntry(activeTab as RadarSection, e)}
-                className="mt-4 space-y-3.5"
-              >
-                <div>
-                  <label htmlFor="rad-title" className={LABEL_CLASS}>
-                    Titel *
-                  </label>
-                  <input
-                    id="rad-title"
-                    required
-                    maxLength={140}
-                    value={radarTitle}
-                    onChange={(e) => setRadarTitle(e.target.value)}
-                    placeholder="z. B. Neue SEPA-Gebührenordnung"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="rad-sum" className={LABEL_CLASS}>
-                    Zusammenfassung *
-                  </label>
-                  <textarea
-                    id="rad-sum"
-                    required
-                    rows={3}
-                    maxLength={500}
-                    value={radarSummary}
-                    onChange={(e) => setRadarSummary(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="rad-src" className={LABEL_CLASS}>
-                      Quelle
-                    </label>
-                    <input
-                      id="rad-src"
-                      maxLength={80}
-                      value={radarSource}
-                      onChange={(e) => setRadarSource(e.target.value)}
-                      placeholder="z. B. Bundesanzeiger"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="rad-imp" className={LABEL_CLASS}>
-                      Priorität
-                    </label>
-                    <select
-                      id="rad-imp"
-                      value={radarImpact}
-                      onChange={(e) => setRadarImpact(e.target.value as 'Hoch' | 'Mittel' | 'Info')}
-                      className={SELECT_CLASS}
-                    >
-                      <option value="Hoch">Hoch</option>
-                      <option value="Mittel">Mittel</option>
-                      <option value="Info">Info</option>
-                    </select>
-                  </div>
-                </div>
-                <button type="submit" className={`${PRIMARY_BTN_CLASS} w-full`}>
-                  <Plus className="w-4 h-4" />
-                  <span>In {activeTab} speichern</span>
-                </button>
-              </form>
-            </section>
           </div>
         </div>
       )}

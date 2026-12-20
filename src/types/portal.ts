@@ -155,18 +155,6 @@ export interface ExpenseRecord {
   updated: string;
 }
 
-export type RadarSection = 'radar_news' | 'radar_pricing' | 'radar_laws';
-
-export interface RadarEntry {
-  id: string;
-  section: RadarSection;
-  title: string;
-  summary: string;
-  source?: string;
-  impact: 'Hoch' | 'Mittel' | 'Info';
-  date: string;
-}
-
 export interface AuthSession {
   user: PortalUser;
   collection: AuthCollection;
@@ -193,9 +181,6 @@ export type AdminTab =
   | 'documents'
   | 'messages'
   | 'finance'
-  | 'radar_news'
-  | 'radar_pricing'
-  | 'radar_laws'
   | 'settings';
 
 export interface ToastMessage {
