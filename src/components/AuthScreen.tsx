@@ -19,8 +19,8 @@ export function AuthSplitFrame({theme, onThemeChange, children}: AuthSplitFrameP
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 items-stretch bg-white dark:bg-[#051224]">
-      <div className="relative hidden lg:flex lg:col-span-7 flex-col justify-between p-12 overflow-hidden bg-gradient-to-br from-[#062042] via-[#051B38] to-[#031328]">
+    <div className="min-h-screen grid lg:grid-cols-12 items-stretch bg-white dark:bg-[#111827]">
+      <div className="relative hidden lg:flex lg:col-span-7 flex-col justify-between p-12 overflow-hidden bg-gradient-to-br from-[#0B1220] via-[#0F172A] to-[#080E1A]">
         {!imgFailed && (
           <img
             src={HERO_IMAGE}
@@ -43,7 +43,7 @@ export function AuthSplitFrame({theme, onThemeChange, children}: AuthSplitFrameP
           <h1 className="text-4xl font-bold tracking-tight text-white leading-[1.12]">
             Alles im Blick.
             <br />
-            <span className="text-[#FF8A2B]">Alles im Griff.</span>
+            <span className="text-[#60A5FA]">Alles im Griff.</span>
           </h1>
           <p className="mt-4 text-sm text-slate-200 leading-relaxed">
             Ein zentrales Portal für Kunden und Team. Aufträge, Protokolle, Rechnungen und
@@ -53,7 +53,7 @@ export function AuthSplitFrame({theme, onThemeChange, children}: AuthSplitFrameP
         </div>
       </div>
 
-      <div className="lg:col-span-5 flex flex-col bg-white dark:bg-[#051224]">
+      <div className="lg:col-span-5 flex flex-col bg-white dark:bg-[#111827]">
         <div className="flex items-center justify-between lg:justify-end px-6 py-5 sm:px-10">
           <div className="lg:hidden">
             <BrandMark
@@ -226,7 +226,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
                 <button
                   type="button"
                   onClick={() => switchMode('reset')}
-                  className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#FF6B00] transition-colors"
+                  className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
                 >
                   Passwort vergessen?
                 </button>
@@ -266,7 +266,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird angemeldet...' : 'Einloggen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}
@@ -278,7 +278,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className="text-[#0A1F44] dark:text-white font-semibold hover:text-[#FF6B00] transition-colors"
+              className="text-[#0A1F44] dark:text-white font-semibold hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors"
             >
               Kundenkonto erstellen
             </button>
@@ -400,7 +400,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Konto wird erstellt...' : 'Konto anlegen'}</span>
               {!busy && <ArrowRight className="w-4 h-4" />}
@@ -463,7 +463,7 @@ export function AuthScreen({theme, onThemeChange, onAuthenticated}: AuthScreenPr
             <button
               type="submit"
               disabled={busy}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-2.5 px-4 transition-colors disabled:opacity-50 shadow-xs"
             >
               <span>{busy ? 'Wird gesendet...' : 'Reset-Link anfordern'}</span>
             </button>

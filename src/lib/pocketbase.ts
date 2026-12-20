@@ -1,7 +1,16 @@
 import PocketBase, {BaseAuthStore, ClientResponseError} from 'pocketbase';
-import type {AuthCollection, AuthSession, PortalUser, UserRole} from '../types/portal';
+import type {
+  AuthCollection,
+  AuthSession,
+  CustomerStatus,
+  PaymentMethodType,
+  PaymentStatus,
+  PlanName,
+  PortalUser,
+  UserRole,
+} from '../types/portal';
 
-const DEFAULT_PB_URL = 'https://pb-portal.bructa.de';
+const DEFAULT_PB_URL = 'https://pb-admin.bructa.de';
 
 function getPocketBaseUrl(): string {
   const configured = (import.meta.env.VITE_POCKETBASE_URL as string | undefined)?.trim();
@@ -36,10 +45,71 @@ export function normalizeRole(value: unknown): UserRole {
   return 'customer';
 }
 
+export function normalizePlan(value: unknown): PlanName {
+  const raw = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (raw === 'STANDALONE' || raw === 'STARTER') return 'STANDALONE';
+  if (raw === 'TEAM' || raw === 'PRO') return 'TEAM';
+  return 'COMPLETE';
+}
+
+export function normalizeCustomerStatus(
+  value: unknown,
+  accountStatus?: unknown,
+): CustomerStatus {
+  if (value === 'Aktiv' || value === 'Testphase' || value === 'Überfällig' || value === 'Gekündigt') {
+    return value;
+  }
+  if (accountStatus === 'paused') return 'Gekündigt';
+  return 'Aktiv';
+}
+
+export function normalizePaymentMethod(
+  value: unknown,
+  label?: unknown,
+): PaymentMethodType | undefined {
+  if (value === 'SEPA' || value === 'Überweisung' || value === 'Kreditkarte') {
+    return value;
+  }
+  const str = typeof value === 'string' ? value.toLowerCase() : typeof label === 'string' ? label.toLowerCase() : '';
+  if (str.includes('sepa')) return 'SEPA';
+  if (str.includes('kredit')) return 'Kreditkarte';
+  if (str.includes('überweisung') || str.includes('ueberweisung')) return 'Überweisung';
+  return undefined;
+}
+
+export function normalizePaymentStatus(value: unknown): PaymentStatus | undefined {
+  if (value === 'Bezahlt' || value === 'Offen' || value === 'Fehlgeschlagen') {
+    return value;
+  }
+  return undefined;
+}
+
+export function hasStoredPaymentMethod(user: PortalUser): boolean {
+  if (user.payment_method === 'SEPA') {
+    return Boolean(user.iban?.trim() && user.kontoinhaber?.trim());
+  }
+  if (user.payment_method === 'Überweisung' || user.payment_method === 'Kreditkarte') {
+    return true;
+  }
+  return Boolean(user.payment_method_label?.trim() || user.iban?.trim());
+}
+
+export function sanitizeSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
 function normalizeUser(record: Record<string, unknown>, collection: AuthCollection): PortalUser {
-  const role = normalizeRole(record.role);
+  const role: UserRole =
+    collection === '_superusers' ? 'admin' : normalizeRole(record.role ?? record.rolle);
   const email = typeof record.email === 'string' ? record.email : '';
-  const fallbackName = email ? email.split('@')[0] : 'Benutzer';
+  const fallbackName = email ? email.split('@')[0] : collection === '_superusers' ? 'Superuser' : 'Benutzer';
+  const accountStatus = record.account_status === 'paused' ? 'paused' : 'active';
+  const str = (key: string) => (typeof record[key] === 'string' ? (record[key] as string) : undefined);
 
   return {
     id: String(record.id ?? ''),
@@ -51,18 +121,46 @@ function normalizeUser(record: Record<string, unknown>, collection: AuthCollecti
         ? record.name.trim()
         : fallbackName,
     role,
-    customer_number: typeof record.customer_number === 'string' ? record.customer_number : undefined,
-    company: typeof record.company === 'string' ? record.company : undefined,
-    phone: typeof record.phone === 'string' ? record.phone : undefined,
-    plan:
-      record.plan === 'STARTER' || record.plan === 'KOMPLETT' || record.plan === 'PRO'
-        ? record.plan
-        : 'KOMPLETT',
+    customer_number: str('customer_number'),
+    tenant_slug: str('tenant_slug'),
+    pb_url: str('pb_url'),
+    docker_container: str('docker_container'),
+    company: str('company'),
+    phone: str('phone') ?? str('telefon'),
+    strasse: str('strasse'),
+    plz: str('plz'),
+    ort: str('ort'),
+    ust_id: str('ust_id'),
+    rechnungs_email: str('rechnungs_email'),
+    billing_strasse: str('billing_strasse'),
+    billing_plz: str('billing_plz'),
+    billing_ort: str('billing_ort'),
+    billing_same_as_company: record.billing_same_as_company === true,
+    plan: normalizePlan(record.plan ?? record.tarif),
     plan_price: typeof record.plan_price === 'number' ? record.plan_price : undefined,
-    next_billing_date: typeof record.next_billing_date === 'string' ? record.next_billing_date : undefined,
-    payment_method_label: typeof record.payment_method_label === 'string' ? record.payment_method_label : undefined,
-    account_status: record.account_status === 'paused' ? 'paused' : 'active',
-    last_login_at: typeof record.last_login_at === 'string' ? record.last_login_at : undefined,
+    customer_status: normalizeCustomerStatus(record.customer_status, accountStatus),
+    trial_ends_at: str('trial_ends_at') ?? str('testphase_endet_am'),
+    contract_start: str('contract_start') ?? str('vertragsstart'),
+    next_billing_date: str('next_billing_date') ?? str('naechste_abbuchung'),
+    auto_renew:
+      typeof record.auto_renew === 'boolean'
+        ? record.auto_renew
+        : typeof record.automatische_verlaengerung === 'boolean'
+          ? (record.automatische_verlaengerung as boolean)
+          : true,
+    canceled_at: str('canceled_at'),
+    payment_method: normalizePaymentMethod(
+      record.payment_method ?? record.zahlungsmethode,
+      record.payment_method_label,
+    ),
+    payment_status: normalizePaymentStatus(record.payment_status),
+    payment_method_label: str('payment_method_label'),
+    iban: str('iban'),
+    kontoinhaber: str('kontoinhaber'),
+    sepa_mandat_am: str('sepa_mandat_am'),
+    sepa_mandat_accepted: record.sepa_mandat_accepted === true,
+    account_status: accountStatus,
+    last_login_at: str('last_login_at'),
     created: String(record.created ?? ''),
     updated: String(record.updated ?? ''),
   };
@@ -85,14 +183,34 @@ export async function authenticateWithPocketBase(
       token: authData.token,
       role,
     };
-  } catch (err) {
-    const isNetworkErr = err instanceof ClientResponseError ? err.status === 0 : false;
-    if (isNetworkErr) {
+  } catch (usersErr) {
+    const status = usersErr instanceof ClientResponseError ? usersErr.status : 0;
+    if (status === 0) {
       throw new Error(
         `Verbindung zu ${new URL(POCKETBASE_URL).host} fehlgeschlagen. Bitte Netzwerk oder Server prüfen.`,
       );
     }
-    throw new Error('E-Mail oder Passwort ist ungültig.');
+
+    // In pb-admin.bructa.de there is no `users` collection, only `_superusers`.
+    try {
+      const superAuth = await pb.collection('_superusers').authWithPassword(normalizedEmail, password);
+      const superModel = (superAuth.record ?? pb.authStore.record ?? {}) as Record<string, unknown>;
+      const user = normalizeUser(superModel, '_superusers');
+      return {
+        user,
+        collection: '_superusers',
+        token: superAuth.token,
+        role: 'admin',
+      };
+    } catch (superErr) {
+      const superStatus = superErr instanceof ClientResponseError ? superErr.status : 0;
+      if (superStatus === 0) {
+        throw new Error(
+          `Verbindung zu ${new URL(POCKETBASE_URL).host} fehlgeschlagen. Bitte Netzwerk oder Server prüfen.`,
+        );
+      }
+      throw new Error('E-Mail oder Passwort ist ungültig.');
+    }
   }
 }
 
@@ -263,14 +381,14 @@ export function getInitials(name?: string | null): string {
 }
 
 const AVATAR_PALETTE = [
-  'bg-[#0F2952]',
-  'bg-[#FF6B00]',
+  'bg-[#0B1220]',
+  'bg-[#1D4ED8]',
   'bg-[#6366F1]',
   'bg-[#0D9488]',
-  'bg-[#1D4ED8]',
+  'bg-[#2563EB]',
   'bg-[#EC4899]',
   'bg-[#16A34A]',
-  'bg-[#7C2D12]',
+  'bg-[#1E3A8A]',
 ];
 
 export function getAvatarColor(seed?: string | null): string {

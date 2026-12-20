@@ -1,7 +1,11 @@
 export type UserRole = 'customer' | 'admin';
-export type AuthCollection = 'users';
-export type PlanName = 'STARTER' | 'KOMPLETT' | 'PRO';
+export type AuthCollection = 'users' | '_superusers';
+export type PlanName = 'STANDALONE' | 'COMPLETE' | 'TEAM';
+export type LegacyPlanName = PlanName | 'STARTER' | 'KOMPLETT' | 'PRO';
 export type AccountStatus = 'active' | 'paused';
+export type CustomerStatus = 'Aktiv' | 'Testphase' | 'Überfällig' | 'Gekündigt';
+export type PaymentMethodType = 'SEPA' | 'Überweisung' | 'Kreditkarte';
+export type PaymentStatus = 'Bezahlt' | 'Offen' | 'Fehlgeschlagen';
 
 export interface PortalUser {
   id: string;
@@ -11,12 +15,35 @@ export interface PortalUser {
   name: string;
   role?: string;
   customer_number?: string;
+  tenant_slug?: string;
+  pb_url?: string;
+  docker_container?: string;
   company?: string;
   phone?: string;
+  strasse?: string;
+  plz?: string;
+  ort?: string;
+  ust_id?: string;
+  rechnungs_email?: string;
+  billing_strasse?: string;
+  billing_plz?: string;
+  billing_ort?: string;
+  billing_same_as_company?: boolean;
   plan?: PlanName;
   plan_price?: number;
+  customer_status?: CustomerStatus;
+  trial_ends_at?: string;
+  contract_start?: string;
   next_billing_date?: string;
+  auto_renew?: boolean;
+  canceled_at?: string;
+  payment_method?: PaymentMethodType;
+  payment_status?: PaymentStatus;
   payment_method_label?: string;
+  iban?: string;
+  kontoinhaber?: string;
+  sepa_mandat_am?: string;
+  sepa_mandat_accepted?: boolean;
   account_status?: AccountStatus;
   last_login_at?: string;
   created: string;
@@ -47,7 +74,7 @@ export interface OrderRecord {
   };
 }
 
-export type InvoiceStatus = 'open' | 'paid' | 'overdue';
+export type InvoiceStatus = 'open' | 'paid' | 'overdue' | 'failed';
 
 export interface InvoiceRecord {
   id: string;
@@ -58,6 +85,8 @@ export interface InvoiceRecord {
   invoice_number: string;
   description?: string;
   amount: number;
+  amount_gross?: number;
+  rechnungs_email?: string;
   status: InvoiceStatus;
   issued_at?: string;
   due_at?: string;
@@ -126,6 +155,18 @@ export interface ExpenseRecord {
   updated: string;
 }
 
+export type RadarSection = 'radar_news' | 'radar_pricing' | 'radar_laws';
+
+export interface RadarEntry {
+  id: string;
+  section: RadarSection;
+  title: string;
+  summary: string;
+  source?: string;
+  impact: 'Hoch' | 'Mittel' | 'Info';
+  date: string;
+}
+
 export interface AuthSession {
   user: PortalUser;
   collection: AuthCollection;
@@ -134,16 +175,28 @@ export interface AuthSession {
 }
 
 export type ThemeMode = 'light' | 'dark';
-export type CustomerTab = 'dashboard' | 'orders' | 'invoices' | 'documents' | 'messages' | 'billing';
+export type CustomerTab =
+  | 'dashboard'
+  | 'orders'
+  | 'invoices'
+  | 'documents'
+  | 'messages'
+  | 'billing'
+  | 'profile';
 export type AdminTab =
   | 'dashboard'
   | 'customers'
+  | 'trials'
   | 'orders'
   | 'invoices'
   | 'plans'
   | 'documents'
   | 'messages'
-  | 'finance';
+  | 'finance'
+  | 'radar_news'
+  | 'radar_pricing'
+  | 'radar_laws'
+  | 'settings';
 
 export interface ToastMessage {
   id: number;
@@ -152,19 +205,19 @@ export interface ToastMessage {
 }
 
 export const PLAN_CATALOG: Record<PlanName, {price: number; label: string; summary: string}> = {
-  STARTER: {
-    price: 39,
-    label: 'STARTER',
-    summary: 'Basiszugang für einzelne Objekte mit Auftrags- und Dokumentenübersicht.',
+  STANDALONE: {
+    price: 49,
+    label: 'STANDALONE',
+    summary: 'Eigene PocketBase-Instanz mit Basis-Modulen für Aufträge, Dokumente und Rechnungen.',
   },
-  KOMPLETT: {
+  COMPLETE: {
     price: 99,
-    label: 'KOMPLETT',
-    summary: 'Vollständiges Portal mit Protokollen, Rechnungen, Chat und Objektverwaltung.',
+    label: 'COMPLETE',
+    summary: 'Vollständiges Portal inkl. Docker-Tenant, Protokollen, Chat, Mahnwesen und SEPA-Abrechnung.',
   },
-  PRO: {
-    price: 149,
-    label: 'PRO',
-    summary: 'Erweiterte Betreuung für mehrere Standorte und priorisierte Rückmeldung.',
+  TEAM: {
+    price: 179,
+    label: 'TEAM',
+    summary: 'Mehrbenutzer-Betrieb für Mitarbeiter & Standorte mit priorisiertem Support und Automationen.',
   },
 };

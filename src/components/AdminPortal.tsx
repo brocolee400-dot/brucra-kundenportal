@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import {
+  Activity,
   AlertCircle,
   ArrowRight,
   BarChart3,
@@ -12,30 +13,41 @@ import {
   Clock,
   Download,
   Euro,
+  ExternalLink,
   Eye,
   FileText,
   Filter,
   FolderOpen,
+  Hourglass,
   LayoutGrid,
   List,
+  LogOut,
   Mail,
+  MessageSquare,
   MoreHorizontal,
+  Newspaper,
   Pencil,
   Plus,
+  Radar,
   Receipt,
   RefreshCw,
+  Scale,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Tag,
   Trash2,
   TrendingUp,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import {
   PLAN_CATALOG,
   type AdminTab,
   type AuthSession,
+  type CustomerStatus,
   type DocumentCategory,
   type DocumentRecord,
   type ExpenseRecord,
@@ -45,8 +57,11 @@ import {
   type MessageRecord,
   type OrderRecord,
   type OrderStatus,
+  type PaymentStatus,
   type PlanName,
   type PortalUser,
+  type RadarEntry,
+  type RadarSection,
   type ThemeMode,
   type ToastMessage,
 } from '../types/portal';
@@ -59,20 +74,25 @@ import {
   formatDateTime,
   formatSmartActivity,
   getErrorMessage,
+  normalizeCustomerStatus,
+  normalizePlan,
   normalizeRole,
   pb,
+  safeExternalUrl,
 } from '../lib/pocketbase';
 import {
-  AccountStatusLabel,
   CARD_CLASS,
+  CustomerStatusLabel,
   EmptyState,
   ICON_BTN_CLASS,
   INPUT_CLASS,
   InitialsAvatar,
   InvoiceStatusLabel,
   KpiCard,
+  LABEL_CLASS,
   NAVY_BTN_CLASS,
   OrderStatusLabel,
+  PaymentStatusLabel,
   PRIMARY_BTN_CLASS,
   ProgressBar,
   ProtectedDownloadButton,
@@ -84,6 +104,7 @@ import {
   type NavItem,
 } from './ui';
 import {
+  CustomerDetailModal,
   CustomerModal,
   DocumentModal,
   ExpenseModal,
@@ -100,17 +121,100 @@ interface AdminPortalProps {
 }
 
 const TAB_TITLES: Record<AdminTab, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Übersicht',
   customers: 'Kunden',
+  trials: 'Testphasen',
   orders: 'Aufträge',
   invoices: 'Rechnungen',
   plans: 'Pakete & Tarife',
   documents: 'Dokumente',
   messages: 'Nachrichten',
   finance: 'Finanzen',
+  radar_news: 'Radar · News',
+  radar_pricing: 'Radar · Pricing',
+  radar_laws: 'Radar · Gesetze & DSGVO',
+  settings: 'Einstellungen',
 };
 
-type CustomerSegment = 'all' | 'active' | 'inactive' | 'new';
+const RADAR_STORAGE_KEY = 'bructa_radar_entries';
+
+const DEFAULT_RADAR_ENTRIES: RadarEntry[] = [
+  {
+    id: 'rn-1',
+    section: 'radar_news',
+    title: 'PocketBase Multi-Tenant Automation (Docker + Caddy)',
+    summary:
+      'Jeder Tenant erhält einen isolierten Container pb-{slug} mit automatischem TLS unter https://pb-{slug}.bructa.de.',
+    source: 'Intern · Infrastruktur',
+    impact: 'Hoch',
+    date: '2026-12-15',
+  },
+  {
+    id: 'rn-2',
+    section: 'radar_news',
+    title: 'Handwerk & Facility Management Digitalisierung 2026',
+    summary:
+      'Nachfrage nach mobilen Abnahmeprotokollen und automatisierten Monatsrechnungen steigt im DACH-Mittelstand weiter.',
+    source: 'Branchenreport',
+    impact: 'Mittel',
+    date: '2026-12-10',
+  },
+  {
+    id: 'rp-1',
+    section: 'radar_pricing',
+    title: 'Tarif-Struktur: STANDALONE / COMPLETE / TEAM',
+    summary:
+      'Aktuelle Positionierung: STANDALONE (49 €), COMPLETE (99 €), TEAM (179 €) netto pro Monat mit 14 Tagen Testphase.',
+    source: 'BRUCTA Preismodell',
+    impact: 'Hoch',
+    date: '2026-12-12',
+  },
+  {
+    id: 'rp-2',
+    section: 'radar_pricing',
+    title: 'SEPA-Lastschrift vs. Überweisung',
+    summary:
+      'SEPA-Mandate reduzieren Zahlungsausfälle und Mahnaufwand um über 60 % bei laufenden COMPLETE- und TEAM-Abos.',
+    source: 'Finanzanalyse',
+    impact: 'Info',
+    date: '2026-12-05',
+  },
+  {
+    id: 'rl-1',
+    section: 'radar_laws',
+    title: 'DSGVO-Auftragsverarbeitung & Datenlöschung nach Kündigung',
+    summary:
+      'Bei Abo-Kündigung bleibt der Zugang bis Monatsende aktiv; automatisierte Tenant-Datenlöschung erfolgt nach 30 Tagen.',
+    source: 'DSGVO Art. 17 / 28',
+    impact: 'Hoch',
+    date: '2026-12-14',
+  },
+  {
+    id: 'rl-2',
+    section: 'radar_laws',
+    title: 'E-Rechnungspflicht (EN 16931) B2B Deutschland',
+    summary:
+      'Für alle B2B-Rechnungen im Inland sind Rechnungs-E-Mail, USt-ID/Steuernummer und vollständige Rechnungsadresse erforderlich.',
+    source: 'UStG § 14',
+    impact: 'Hoch',
+    date: '2026-12-01',
+  },
+];
+
+function loadInitialRadarEntries(): RadarEntry[] {
+  try {
+    const raw = window.localStorage.getItem(RADAR_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return DEFAULT_RADAR_ENTRIES;
+}
+
+type CustomerSegment = 'all' | 'active' | 'trial' | 'overdue' | 'canceled';
 type CustomerSort = 'newest' | 'oldest' | 'name_asc' | 'name_desc';
 
 export function AdminPortal({
@@ -131,13 +235,13 @@ export function AdminPortal({
   const [messages, setMessages] = useState<MessageRecord[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
 
-  // Global & Kundenverwaltung filters
+  // Filters
   const [globalSearch, setGlobalSearch] = useState('');
   const [customerSegment, setCustomerSegment] = useState<CustomerSegment>('all');
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerPlanFilter, setCustomerPlanFilter] = useState<'all' | PlanName>('all');
-  const [customerStatusFilter, setCustomerStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
-  const [customerPayFilter, setCustomerPayFilter] = useState<'all' | 'paid' | 'open' | 'overdue'>('all');
+  const [customerStatusFilter, setCustomerStatusFilter] = useState<'all' | CustomerStatus>('all');
+  const [customerPayFilter, setCustomerPayFilter] = useState<'all' | PaymentStatus>('all');
   const [customerSort, setCustomerSort] = useState<CustomerSort>('newest');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
@@ -146,12 +250,13 @@ export function AdminPortal({
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [visibleCols, setVisibleCols] = useState({
     contact: true,
+    tenant: true,
     activity: true,
     created: true,
   });
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
 
-  // Other view filters
+  // Other views
   const [orderSearch, setOrderSearch] = useState('');
   const [orderView, setOrderView] = useState<'kanban' | 'list'>('kanban');
   const [invoiceSearch, setInvoiceSearch] = useState('');
@@ -165,11 +270,20 @@ export function AdminPortal({
   const [sendingReply, setSendingReply] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // Radar & Settings state
+  const [radarEntries, setRadarEntries] = useState<RadarEntry[]>(loadInitialRadarEntries);
+  const [radarTitle, setRadarTitle] = useState('');
+  const [radarSummary, setRadarSummary] = useState('');
+  const [radarSource, setRadarSource] = useState('');
+  const [radarImpact, setRadarImpact] = useState<'Hoch' | 'Mittel' | 'Info'>('Mittel');
+
   // Modals
+  const [detailCustomer, setDetailCustomer] = useState<PortalUser | null>(null);
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<PortalUser | null>(null);
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<OrderRecord | null>(null);
+  const [defaultModalCustomerId, setDefaultModalCustomerId] = useState<string | undefined>(undefined);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<InvoiceRecord | null>(null);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -217,6 +331,14 @@ export function AdminPortal({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(RADAR_STORAGE_KEY, JSON.stringify(radarEntries));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [radarEntries]);
 
   // Realtime messages inbox
   useEffect(() => {
@@ -279,46 +401,100 @@ export function AdminPortal({
   function getCustomerLabel(id: string, expanded?: PortalUser): string {
     const c = expanded || customerMap.get(id);
     if (!c) return 'Unbekannter Kunde';
-    return c.name || c.email || 'Kunde';
+    return c.company || c.name || c.email || 'Kunde';
   }
 
-  // Per-customer invoice summary
+  // Per-customer invoice payment summary
   const customerPaySummary = useMemo(() => {
-    const map = new Map<string, {status: InvoiceStatus; openCount: number; openAmount: number}>();
+    const map = new Map<
+      string,
+      {invStatus: InvoiceStatus; payStatus: PaymentStatus; openCount: number; openAmount: number}
+    >();
     for (const inv of invoices) {
       if (inv.status === 'paid') continue;
-      const prev = map.get(inv.customer) || {status: 'open' as InvoiceStatus, openCount: 0, openAmount: 0};
+      const prev = map.get(inv.customer);
+      let nextInvStatus: InvoiceStatus = inv.status;
+      if (prev) {
+        if (prev.invStatus === 'failed' || inv.status === 'failed') nextInvStatus = 'failed';
+        else if (prev.invStatus === 'overdue' || inv.status === 'overdue') nextInvStatus = 'overdue';
+        else nextInvStatus = 'open';
+      }
+      const nextPayStatus: PaymentStatus =
+        nextInvStatus === 'failed' ? 'Fehlgeschlagen' : 'Offen';
       map.set(inv.customer, {
-        status: inv.status === 'overdue' || prev.status === 'overdue' ? 'overdue' : 'open',
-        openCount: prev.openCount + 1,
-        openAmount: prev.openAmount + (Number(inv.amount) || 0),
+        invStatus: nextInvStatus,
+        payStatus: nextPayStatus,
+        openCount: (prev?.openCount || 0) + 1,
+        openAmount: (prev?.openAmount || 0) + (Number(inv.amount) || 0),
       });
     }
     return map;
   }, [invoices]);
 
+  function resolveCustomerPaymentStatus(c: PortalUser): PaymentStatus {
+    if (c.payment_status) return c.payment_status;
+    return customerPaySummary.get(c.id)?.payStatus || 'Bezahlt';
+  }
+
   // Metrics
-  const thirtyDaysAgo = useMemo(() => Date.now() - 30 * 24 * 60 * 60 * 1000, []);
+  const nowMs = Date.now();
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
+
   const activeCustomers = useMemo(
-    () => customers.filter((c) => c.account_status !== 'paused'),
+    () =>
+      customers.filter(
+        (c) => normalizeCustomerStatus(c.customer_status, c.account_status) === 'Aktiv',
+      ),
     [customers],
   );
-  const inactiveCustomers = useMemo(
-    () => customers.filter((c) => c.account_status === 'paused'),
+  const trialCustomers = useMemo(
+    () =>
+      customers.filter(
+        (c) => normalizeCustomerStatus(c.customer_status, c.account_status) === 'Testphase',
+      ),
     [customers],
   );
-  const newCustomers = useMemo(
-    () => customers.filter((c) => new Date(c.created).getTime() >= thirtyDaysAgo),
-    [customers, thirtyDaysAgo],
+  const expiredTrialCustomers = useMemo(
+    () =>
+      trialCustomers.filter((c) => {
+        if (!c.trial_ends_at) return false;
+        const ts = new Date(c.trial_ends_at).getTime();
+        return !Number.isNaN(ts) && ts < nowMs;
+      }),
+    [trialCustomers, nowMs],
   );
+  const overdueStatusCustomers = useMemo(
+    () =>
+      customers.filter(
+        (c) => normalizeCustomerStatus(c.customer_status, c.account_status) === 'Überfällig',
+      ),
+    [customers],
+  );
+  const canceledCustomers = useMemo(
+    () =>
+      customers.filter(
+        (c) => normalizeCustomerStatus(c.customer_status, c.account_status) === 'Gekündigt',
+      ),
+    [customers],
+  );
+  const newCustomersThisMonth = useMemo(
+    () =>
+      customers.filter((c) => {
+        const d = new Date(c.created);
+        return d.getFullYear() === currentYear && d.getMonth() === currentMonth;
+      }),
+    [customers, currentYear, currentMonth],
+  );
+
   const openOrders = useMemo(() => orders.filter((o) => o.status !== 'completed'), [orders]);
-  const overdueOrdersCount = useMemo(
-    () => orders.filter((o) => o.status === 'overdue').length,
-    [orders],
-  );
   const paidInvoices = useMemo(() => invoices.filter((i) => i.status === 'paid'), [invoices]);
+  const overdueInvoices = useMemo(
+    () => invoices.filter((i) => i.status === 'overdue' || i.status === 'failed'),
+    [invoices],
+  );
   const unpaidInvoices = useMemo(
-    () => invoices.filter((i) => i.status === 'open' || i.status === 'overdue'),
+    () => invoices.filter((i) => i.status !== 'paid'),
     [invoices],
   );
   const totalRevenue = useMemo(
@@ -328,7 +504,7 @@ export function AdminPortal({
   const mrrRevenue = useMemo(
     () =>
       activeCustomers.reduce((sum, c) => {
-        const plan = c.plan || 'STARTER';
+        const plan = normalizePlan(c.plan);
         const price =
           typeof c.plan_price === 'number' && c.plan_price > 0
             ? c.plan_price
@@ -337,25 +513,10 @@ export function AdminPortal({
       }, 0),
     [activeCustomers],
   );
-  const currentMonthRevenue = useMemo(() => {
-    const now = new Date();
-    return paidInvoices
-      .filter((i) => {
-        const d = new Date(i.paid_at || i.issued_at || i.created);
-        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-      })
-      .reduce((s, i) => s + (Number(i.amount) || 0), 0);
-  }, [paidInvoices]);
-  const prevMonthRevenue = useMemo(() => {
-    const now = new Date();
-    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    return paidInvoices
-      .filter((i) => {
-        const d = new Date(i.paid_at || i.issued_at || i.created);
-        return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
-      })
-      .reduce((s, i) => s + (Number(i.amount) || 0), 0);
-  }, [paidInvoices]);
+  const overdueAmount = useMemo(
+    () => overdueInvoices.reduce((s, i) => s + (Number(i.amount) || 0), 0),
+    [overdueInvoices],
+  );
   const totalExpenses = useMemo(
     () => expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0),
     [expenses],
@@ -368,20 +529,15 @@ export function AdminPortal({
     () => messages.filter((m) => m.sender_role === 'customer' && !m.read_by_admin).length,
     [messages],
   );
-
-  // Real month-over-month delta only when previous month has data
-  const revenueDelta = useMemo(() => {
-    if (prevMonthRevenue <= 0 || currentMonthRevenue <= 0) return undefined;
-    const pct = ((currentMonthRevenue - prevMonthRevenue) / prevMonthRevenue) * 100;
-    const sign = pct >= 0 ? '↑ +' : '↓ ';
-    return `${sign}${Math.abs(pct).toFixed(1).replace('.', ',')}%`;
-  }, [currentMonthRevenue, prevMonthRevenue]);
-
-  const activeShareText = useMemo(() => {
-    if (customers.length === 0) return 'Keine Kunden';
-    const pct = Math.round((activeCustomers.length / customers.length) * 100);
-    return `${pct}% von ${customers.length} gesamt`;
-  }, [activeCustomers.length, customers.length]);
+  const openInquiriesCount = useMemo(() => {
+    const map = new Map<string, MessageRecord>();
+    for (const m of messages) map.set(m.customer, m);
+    let count = 0;
+    for (const last of map.values()) {
+      if (last.sender_role === 'customer') count++;
+    }
+    return count;
+  }, [messages]);
 
   // 6-month finance chart series
   const monthlySeries = useMemo(() => {
@@ -414,7 +570,6 @@ export function AdminPortal({
     return maxVal > 0 ? maxVal : 1;
   }, [monthlySeries]);
 
-  // Global search sync
   function handleGlobalSearch(val: string) {
     setGlobalSearch(val);
     setCustomerSearch(val);
@@ -428,20 +583,19 @@ export function AdminPortal({
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     const list = customers.filter((c) => {
-      const isPaused = c.account_status === 'paused';
-      if (customerSegment === 'active' && isPaused) return false;
-      if (customerSegment === 'inactive' && !isPaused) return false;
-      if (customerSegment === 'new' && new Date(c.created).getTime() < thirtyDaysAgo) return false;
+      const cStatus = normalizeCustomerStatus(c.customer_status, c.account_status);
+      if (customerSegment === 'active' && cStatus !== 'Aktiv') return false;
+      if (customerSegment === 'trial' && cStatus !== 'Testphase') return false;
+      if (customerSegment === 'overdue' && cStatus !== 'Überfällig') return false;
+      if (customerSegment === 'canceled' && cStatus !== 'Gekündigt') return false;
 
-      if (customerStatusFilter === 'active' && isPaused) return false;
-      if (customerStatusFilter === 'paused' && !isPaused) return false;
+      if (customerStatusFilter !== 'all' && cStatus !== customerStatusFilter) return false;
 
-      const plan = c.plan || 'STARTER';
+      const plan = normalizePlan(c.plan);
       if (customerPlanFilter !== 'all' && plan !== customerPlanFilter) return false;
 
-      const pay = customerPaySummary.get(c.id);
-      const payState: InvoiceStatus = pay ? pay.status : 'paid';
-      if (customerPayFilter !== 'all' && payState !== customerPayFilter) return false;
+      const payStatus = resolveCustomerPaymentStatus(c);
+      if (customerPayFilter !== 'all' && payStatus !== customerPayFilter) return false;
 
       if (!q) return true;
       const code = formatCustomerCode(c.customer_number, c.id).toLowerCase();
@@ -449,6 +603,7 @@ export function AdminPortal({
         c.name.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
         (c.company || '').toLowerCase().includes(q) ||
+        (c.tenant_slug || '').toLowerCase().includes(q) ||
         code.includes(q) ||
         (c.customer_number || '').toLowerCase().includes(q)
       );
@@ -459,13 +614,14 @@ export function AdminPortal({
         return new Date(a.created).getTime() - new Date(b.created).getTime();
       }
       if (customerSort === 'name_asc') {
-        return a.name.localeCompare(b.name, 'de');
+        return (a.company || a.name).localeCompare(b.company || b.name, 'de');
       }
       if (customerSort === 'name_desc') {
-        return b.name.localeCompare(a.name, 'de');
+        return (b.company || b.name).localeCompare(a.company || a.name, 'de');
       }
       return new Date(b.created).getTime() - new Date(a.created).getTime();
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     customers,
     customerSegment,
@@ -475,7 +631,6 @@ export function AdminPortal({
     customerPaySummary,
     customerSearch,
     customerSort,
-    thirtyDaysAgo,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
@@ -511,37 +666,45 @@ export function AdminPortal({
     }
     const headers = [
       'Kundennummer',
-      'Name',
+      'Tenant Slug',
+      'PB URL',
+      'Docker Container',
       'Firma',
+      'Ansprechpartner',
       'E-Mail',
       'Telefon',
       'Tarif',
       'Monatspreis (€)',
       'Status',
-      'Zahlstatus',
-      'Letzte Aktivität',
-      'Erstellt',
+      'Testphase endet am',
+      'Vertragsstart',
+      'Nächste Abbuchung',
+      'Zahlungsmethode',
+      'Zahlungsstatus',
     ];
     const rows = target.map((c) => {
-      const plan = c.plan || 'STARTER';
+      const plan = normalizePlan(c.plan);
       const price =
         typeof c.plan_price === 'number' && c.plan_price > 0
           ? c.plan_price
           : PLAN_CATALOG[plan].price;
-      const pay = customerPaySummary.get(c.id);
-      const payLabel = !pay ? 'Bezahlt' : pay.status === 'overdue' ? 'Überfällig' : 'Offen';
       return [
         formatCustomerCode(c.customer_number, c.id),
-        c.name,
+        c.tenant_slug || '',
+        c.pb_url || '',
+        c.docker_container || '',
         c.company || '',
+        c.name,
         c.email,
         c.phone || '',
         plan,
         price,
-        c.account_status === 'paused' ? 'Inaktiv' : 'Aktiv',
-        payLabel,
-        formatDateTime(c.last_login_at || c.updated),
-        formatDate(c.created),
+        normalizeCustomerStatus(c.customer_status, c.account_status),
+        formatDate(c.trial_ends_at),
+        formatDate(c.contract_start || c.created),
+        formatDate(c.next_billing_date),
+        c.payment_method || c.payment_method_label || '',
+        resolveCustomerPaymentStatus(c),
       ];
     });
     downloadCsv(`bructa-kunden-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -555,13 +718,20 @@ export function AdminPortal({
     }
     downloadCsv(
       `bructa-rechnungen-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Nummer', 'Kunde', 'Beschreibung', 'Betrag (€)', 'Status', 'Fällig am'],
+      ['Nummer', 'Kunde', 'Beschreibung', 'Netto (€)', 'Inkl. MwSt. (€)', 'Status', 'Fällig am'],
       filteredInvoices.map((i) => [
         i.invoice_number,
         getCustomerLabel(i.customer, i.expand?.customer),
         i.description || '',
         i.amount,
-        i.status === 'paid' ? 'Bezahlt' : i.status === 'overdue' ? 'Überfällig' : 'Offen',
+        i.amount_gross ?? Number(((i.amount || 0) * 1.19).toFixed(2)),
+        i.status === 'paid'
+          ? 'Bezahlt'
+          : i.status === 'overdue'
+            ? 'Überfällig'
+            : i.status === 'failed'
+              ? 'Fehlgeschlagen'
+              : 'Offen',
         formatDate(i.due_at),
       ]),
     );
@@ -635,7 +805,9 @@ export function AdminPortal({
       .filter((t) => {
         if (!q) return true;
         return (
-          t.customer.name.toLowerCase().includes(q) || t.customer.email.toLowerCase().includes(q)
+          t.customer.name.toLowerCase().includes(q) ||
+          (t.customer.company || '').toLowerCase().includes(q) ||
+          t.customer.email.toLowerCase().includes(q)
         );
       })
       .sort((a, b) => {
@@ -682,6 +854,50 @@ export function AdminPortal({
       chatEndRef.current?.scrollIntoView({behavior: 'smooth'});
     }
   }, [activeTab, activeChatCustomerId, activeThreadMessages.length]);
+
+  async function handleActivateTrialCustomer(cust: PortalUser) {
+    try {
+      const nextBill = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      await pb.collection('users').update(cust.id, {
+        customer_status: 'Aktiv',
+        account_status: 'active',
+        next_billing_date: nextBill,
+      });
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c.id === cust.id
+            ? {...c, customer_status: 'Aktiv', account_status: 'active', next_billing_date: nextBill}
+            : c,
+        ),
+      );
+      onNotify(`${cust.company || cust.name} wurde auf Aktiv gesetzt.`, 'success');
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Status konnte nicht geändert werden.'), 'error');
+    }
+  }
+
+  async function handleExtendTrial(cust: PortalUser) {
+    try {
+      const baseMs = cust.trial_ends_at
+        ? Math.max(Date.now(), new Date(cust.trial_ends_at).getTime())
+        : Date.now();
+      const nextTrialEnd = new Date(baseMs + 14 * 24 * 60 * 60 * 1000).toISOString();
+      await pb.collection('users').update(cust.id, {
+        customer_status: 'Testphase',
+        trial_ends_at: nextTrialEnd,
+      });
+      setCustomers((prev) =>
+        prev.map((c) =>
+          c.id === cust.id
+            ? {...c, customer_status: 'Testphase', trial_ends_at: nextTrialEnd}
+            : c,
+        ),
+      );
+      onNotify(`Testphase für ${cust.company || cust.name} um 14 Tage verlängert.`, 'success');
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Verlängerung fehlgeschlagen.'), 'error');
+    }
+  }
 
   async function handleMarkInvoicePaid(inv: InvoiceRecord) {
     try {
@@ -779,13 +995,41 @@ export function AdminPortal({
     }
   }
 
+  function handleAddRadarEntry(section: RadarSection, e: FormEvent) {
+    e.preventDefault();
+    if (!radarTitle.trim() || !radarSummary.trim()) {
+      onNotify('Bitte Titel und Zusammenfassung ausfüllen.', 'error');
+      return;
+    }
+    const next: RadarEntry = {
+      id: `${section}-${Date.now()}`,
+      section,
+      title: radarTitle.trim().slice(0, 140),
+      summary: radarSummary.trim().slice(0, 500),
+      source: radarSource.trim().slice(0, 80) || 'Admin Notiz',
+      impact: radarImpact,
+      date: new Date().toISOString().slice(0, 10),
+    };
+    setRadarEntries((prev) => [next, ...prev]);
+    setRadarTitle('');
+    setRadarSummary('');
+    setRadarSource('');
+    onNotify('Radar-Eintrag hinzugefügt.', 'success');
+  }
+
   const navItems: NavItem[] = [
-    {id: 'dashboard', label: 'Dashboard', icon: <LayoutGrid className="w-[17px] h-[17px]" />},
+    {id: 'dashboard', label: 'Übersicht', icon: <LayoutGrid className="w-[17px] h-[17px]" />},
     {
       id: 'customers',
       label: 'Kunden',
       icon: <Users className="w-[17px] h-[17px]" />,
       count: customers.length,
+    },
+    {
+      id: 'trials',
+      label: 'Testphasen',
+      icon: <Hourglass className="w-[17px] h-[17px]" />,
+      count: trialCustomers.length,
     },
     {id: 'orders', label: 'Aufträge', icon: <FileText className="w-[17px] h-[17px]" />},
     {id: 'invoices', label: 'Rechnungen', icon: <Receipt className="w-[17px] h-[17px]" />},
@@ -798,6 +1042,29 @@ export function AdminPortal({
       count: totalUnreadMessages,
     },
     {id: 'finance', label: 'Finanzen', icon: <BarChart3 className="w-[17px] h-[17px]" />},
+    {
+      id: 'radar',
+      label: 'Radar',
+      icon: <Radar className="w-[17px] h-[17px]" />,
+      children: [
+        {id: 'radar_news', label: 'radar_news', icon: <Newspaper className="w-3.5 h-3.5" />},
+        {id: 'radar_pricing', label: 'radar_pricing', icon: <Tag className="w-3.5 h-3.5" />},
+        {id: 'radar_laws', label: 'radar_laws', icon: <Scale className="w-3.5 h-3.5" />},
+      ],
+    },
+    {id: 'settings', label: 'Einstellungen', icon: <Settings className="w-[17px] h-[17px]" />},
+    {
+      id: 'system_status',
+      label: 'System / Status',
+      icon: <Activity className="w-[17px] h-[17px]" />,
+      href: 'https://status.bructa.de',
+    },
+    {
+      id: 'logout_nav',
+      label: 'Abmelden',
+      icon: <LogOut className="w-[17px] h-[17px]" />,
+      action: 'logout',
+    },
   ];
 
   const headerAction = (() => {
@@ -808,6 +1075,7 @@ export function AdminPortal({
             type="button"
             onClick={() => {
               setEditingOrder(null);
+              setDefaultModalCustomerId(undefined);
               setOrderModalOpen(true);
             }}
             className={PRIMARY_BTN_CLASS}
@@ -822,6 +1090,7 @@ export function AdminPortal({
             type="button"
             onClick={() => {
               setEditingInvoice(null);
+              setDefaultModalCustomerId(undefined);
               setInvoiceModalOpen(true);
             }}
             className={PRIMARY_BTN_CLASS}
@@ -892,7 +1161,12 @@ export function AdminPortal({
   }, [totalPages, safePage]);
 
   const filterSelectClass =
-    'rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#FF6B00] focus:outline-none transition-colors';
+    'rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#1D4ED8] focus:outline-none transition-colors';
+
+  const activeChipClass =
+    'bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA] border-[#1D4ED8]/35';
+  const inactiveChipClass =
+    'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800';
 
   return (
     <WorkspaceShell
@@ -911,7 +1185,7 @@ export function AdminPortal({
       onOpenSupport={() => setActiveTab('messages')}
       unreadNotifications={totalUnreadMessages}
       onOpenNotifications={() => setActiveTab('messages')}
-      searchPlaceholder="Kunden, E-Mail oder Kundennummer suchen..."
+      searchPlaceholder="Kunden, Tenant oder Kundennummer suchen..."
       searchValue={globalSearch}
       onSearchChange={handleGlobalSearch}
       headerAction={headerAction}
@@ -939,7 +1213,258 @@ export function AdminPortal({
         </div>
       )}
 
-      {/* ==================== KUNDENVERWALTUNG (MATCHES SCREENSHOT) ==================== */}
+      {/* ==================== ÜBERSICHT / DASHBOARD ==================== */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
+                Übersicht
+              </h1>
+              <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+                MRR, Testphasen, fällige Rechnungen und alle Tenants auf einen Blick.
+              </p>
+            </div>
+            <button type="button" onClick={loadData} disabled={loading} className={SECONDARY_BTN_CLASS}>
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>Aktualisieren</span>
+            </button>
+          </div>
+
+          {/* Requested Top KPI Cards */}
+          <section
+            aria-label="Admin Kennzahlen"
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+          >
+            <KpiCard
+              label="MRR (Monatlich wiederkehrend)"
+              value={formatCurrencyCompact(mrrRevenue)}
+              tone="blue"
+              icon={<Euro className="w-5 h-5" />}
+              subtext={`${activeCustomers.length} aktive Abos`}
+            />
+            <KpiCard
+              label="Neue Testphasen"
+              value={trialCustomers.length}
+              tone="blueSoft"
+              icon={<Hourglass className="w-5 h-5" />}
+              delta={
+                expiredTrialCustomers.length > 0
+                  ? `${expiredTrialCustomers.length} abgelaufen`
+                  : undefined
+              }
+              deltaTone="danger"
+              subtext="Aktuell im Testzeitraum"
+            />
+            <KpiCard
+              label="Überfällige Rechnungen"
+              value={overdueInvoices.length}
+              tone="danger"
+              icon={<AlertCircle className="w-5 h-5" />}
+              subtext={
+                overdueInvoices.length > 0 ? (
+                  <span className="font-semibold text-[#DC2626] dark:text-rose-400 tabular-nums">
+                    {formatCurrencyCompact(overdueAmount)} überfällig
+                  </span>
+                ) : (
+                  'Keine überfälligen Rechnungen'
+                )
+              }
+            />
+            <KpiCard
+              label="Neue Kunden diesen Monat"
+              value={newCustomersThisMonth.length}
+              tone="navy"
+              icon={<UserPlus className="w-5 h-5" />}
+              subtext={`Gesamt: ${customers.length} Kunden`}
+            />
+          </section>
+
+          {/* Aktivität / Heute zu tun + Letzte Rechnungen */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <section className={`lg:col-span-5 ${CARD_CLASS} overflow-hidden`}>
+              <div className="px-5 py-4 border-b border-[#E5E9F0] dark:border-slate-800 flex items-center justify-between">
+                <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                  Aktivität / Heute zu tun
+                </h2>
+                <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                  Live-Stand
+                </span>
+              </div>
+              <div className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70">
+                {[
+                  {
+                    label: 'Offene Nachrichten',
+                    count: totalUnreadMessages,
+                    hint: 'Ungelesene Kunden-Nachrichten',
+                    icon: <Mail className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    target: 'messages' as AdminTab,
+                  },
+                  {
+                    label: 'Abgelaufene Testphasen',
+                    count: expiredTrialCustomers.length,
+                    hint: 'Testphase beendet · Entscheidung offen',
+                    icon: <Hourglass className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    target: 'trials' as AdminTab,
+                  },
+                  {
+                    label: 'Fällige Rechnungen',
+                    count: unpaidInvoices.length,
+                    hint: `${formatCurrencyCompact(totalOpenAmount)} offen / überfällig`,
+                    icon: <Receipt className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    target: 'invoices' as AdminTab,
+                  },
+                  {
+                    label: 'Offene Anfragen',
+                    count: openInquiriesCount,
+                    hint: 'Threads mit wartender Antwort',
+                    icon: <MessageSquare className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    target: 'messages' as AdminTab,
+                  },
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setActiveTab(item.target)}
+                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-9 h-9 rounded-lg bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 flex items-center justify-center shrink-0">
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#0A1F44] dark:text-white truncate">
+                          {item.label}
+                        </p>
+                        <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+                          {item.hint}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums shrink-0 ${
+                        item.count > 0
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-400'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className={`lg:col-span-7 ${CARD_CLASS} overflow-hidden`}>
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E9F0] dark:border-slate-800">
+                <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                  Letzte Rechnungen
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('invoices')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                >
+                  <span>Alle ansehen</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {loading ? (
+                <SkeletonRows rows={4} />
+              ) : invoices.length === 0 ? (
+                <EmptyState
+                  title="Keine Rechnungen vorhanden"
+                  description="Erstelle deine erste Rechnung im Bereich Rechnungen."
+                />
+              ) : (
+                <div className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70">
+                  {invoices.slice(0, 5).map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#0A1F44] dark:text-white truncate">
+                          {getCustomerLabel(inv.customer, inv.expand?.customer)}
+                        </p>
+                        <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
+                          {inv.invoice_number} · {formatCurrency(inv.amount_gross ?? inv.amount)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <InvoiceStatusLabel status={inv.status} />
+                        {inv.status !== 'paid' && (
+                          <button
+                            type="button"
+                            onClick={() => handleSendReminder(inv)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F5F9] dark:bg-slate-800 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 text-[#0A1F44] dark:text-slate-100"
+                          >
+                            <Bell className="w-3.5 h-3.5" />
+                            <span>Erinnern</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className={`${CARD_CLASS} overflow-hidden`}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E9F0] dark:border-slate-800">
+              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                Aktuelle Aufträge
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab('orders')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+              >
+                <span>Alle ansehen</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {loading ? (
+              <SkeletonRows rows={3} />
+            ) : openOrders.length === 0 ? (
+              <EmptyState
+                title="Keine offenen Aufträge"
+                description="Alle Aufträge sind abgeschlossen oder noch nicht angelegt."
+              />
+            ) : (
+              <div className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70">
+                {openOrders.slice(0, 5).map((order) => (
+                  <button
+                    key={order.id}
+                    type="button"
+                    onClick={() => {
+                      setEditingOrder(order);
+                      setOrderModalOpen(true);
+                    }}
+                    className="w-full text-left px-5 py-3.5 hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#0A1F44] dark:text-white truncate">
+                        {order.title}
+                      </p>
+                      <p className="text-xs text-[#64748B] dark:text-slate-400 truncate mt-0.5">
+                        {getCustomerLabel(order.customer, order.expand?.customer)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <ProgressBar value={order.progress} className="w-28" />
+                      <OrderStatusLabel status={order.status} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ==================== KUNDENVERWALTUNG ==================== */}
       {activeTab === 'customers' && (
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -948,7 +1473,7 @@ export function AdminPortal({
                 Kundenverwaltung
               </h1>
               <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-                Verwalten Sie alle Ihre Kunden, Tarife und Zahlungsstatus an einem Ort.
+                Klicken Sie auf einen Kunden für alle Tenant-, Docker-, Abo- und Zahlungsdetails.
               </p>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
@@ -974,13 +1499,14 @@ export function AdminPortal({
                   <span>Ansicht anpassen</span>
                 </button>
                 {viewMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-700 shadow-lg p-3 z-30 space-y-2.5">
+                  <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-700 shadow-lg p-3 z-30 space-y-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                       Sichtbare Spalten
                     </p>
                     {(
                       [
                         ['contact', 'Kontakt'],
+                        ['tenant', 'Tenant / Docker'],
                         ['activity', 'Letzte Aktivität'],
                         ['created', 'Erstellt'],
                       ] as const
@@ -995,7 +1521,7 @@ export function AdminPortal({
                           onChange={(e) =>
                             setVisibleCols((prev) => ({...prev, [key]: e.target.checked}))
                           }
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
                         />
                         {label}
                       </label>
@@ -1006,7 +1532,7 @@ export function AdminPortal({
                           type="checkbox"
                           checked={compactRows}
                           onChange={(e) => setCompactRows(e.target.checked)}
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
                         />
                         Kompakte Zeilen
                       </label>
@@ -1017,61 +1543,6 @@ export function AdminPortal({
             </div>
           </div>
 
-          <section
-            aria-label="Kunden-Kennzahlen"
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-          >
-            <KpiCard
-              label="Gesamt Kunden"
-              value={customers.length}
-              tone="navy"
-              icon={<Users className="w-5 h-5" />}
-              delta={newCustomers.length > 0 ? `+${newCustomers.length} neu` : undefined}
-              deltaTone="positive"
-              subtext="Letzte 30 Tage"
-            />
-            <KpiCard
-              label="Aktive Kunden"
-              value={activeCustomers.length}
-              tone="orange"
-              icon={<ShieldCheck className="w-5 h-5" />}
-              subtext={activeShareText}
-            />
-            <KpiCard
-              label="Monatlicher Umsatz"
-              value={formatCurrencyCompact(
-                currentMonthRevenue > 0 ? currentMonthRevenue : mrrRevenue,
-              )}
-              tone="blue"
-              icon={<Euro className="w-5 h-5" />}
-              delta={revenueDelta}
-              deltaTone={revenueDelta?.startsWith('↓') ? 'danger' : 'positive'}
-              subtext={
-                currentMonthRevenue > 0
-                  ? `Abo-Basis: ${formatCurrencyCompact(mrrRevenue)}`
-                  : 'Aktive Abo-Tarife'
-              }
-            />
-            <KpiCard
-              label="Offene Zahlungen"
-              value={unpaidInvoices.length}
-              tone="peach"
-              icon={<Clock className="w-5 h-5" />}
-              subtext={
-                unpaidInvoices.length > 0 ? (
-                  <>
-                    <span className="font-semibold text-[#EA580C] dark:text-[#FF8A33] tabular-nums">
-                      {formatCurrencyCompact(totalOpenAmount)} offen
-                    </span>{' '}
-                    fällig
-                  </>
-                ) : (
-                  'Alle Rechnungen bezahlt'
-                )
-              }
-            />
-          </section>
-
           <section className={CARD_CLASS}>
             {/* Toolbar */}
             <div className="px-4 py-3.5 flex flex-wrap items-center gap-2.5 border-b border-[#E5E9F0] dark:border-slate-800">
@@ -1080,8 +1551,9 @@ export function AdminPortal({
                   [
                     ['all', 'Alle Kunden', customers.length],
                     ['active', 'Aktiv', activeCustomers.length],
-                    ['inactive', 'Inaktiv', inactiveCustomers.length],
-                    ['new', 'Neu', newCustomers.length],
+                    ['trial', 'Testphase', trialCustomers.length],
+                    ['overdue', 'Überfällig', overdueStatusCustomers.length],
+                    ['canceled', 'Gekündigt', canceledCustomers.length],
                   ] as const
                 ).map(([key, label, count]) => {
                   const active = customerSegment === key;
@@ -1094,16 +1566,14 @@ export function AdminPortal({
                         setPage(1);
                       }}
                       className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
-                          : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+                        active ? activeChipClass : inactiveChipClass
                       }`}
                     >
                       <span>{label}</span>
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-[#FF6B00]/20 text-[#9A3412] dark:text-[#FFA45B]'
+                            ? 'bg-[#1D4ED8] text-white'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -1124,8 +1594,8 @@ export function AdminPortal({
                     setGlobalSearch(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="Name, E-Mail oder Firma suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
+                  placeholder="Name, Firma, Slug oder KD-Nr..."
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
 
@@ -1139,38 +1609,40 @@ export function AdminPortal({
                 className={filterSelectClass}
               >
                 <option value="all">Tarif: Alle</option>
-                <option value="STARTER">Tarif: STARTER</option>
-                <option value="KOMPLETT">Tarif: KOMPLETT</option>
-                <option value="PRO">Tarif: PRO</option>
+                <option value="STANDALONE">Tarif: STANDALONE</option>
+                <option value="COMPLETE">Tarif: COMPLETE</option>
+                <option value="TEAM">Tarif: TEAM</option>
               </select>
 
               <select
                 aria-label="Nach Status filtern"
                 value={customerStatusFilter}
                 onChange={(e) => {
-                  setCustomerStatusFilter(e.target.value as 'all' | 'active' | 'paused');
+                  setCustomerStatusFilter(e.target.value as 'all' | CustomerStatus);
                   setPage(1);
                 }}
                 className={filterSelectClass}
               >
                 <option value="all">Status: Alle</option>
-                <option value="active">Status: Aktiv</option>
-                <option value="paused">Status: Inaktiv</option>
+                <option value="Aktiv">Status: Aktiv</option>
+                <option value="Testphase">Status: Testphase</option>
+                <option value="Überfällig">Status: Überfällig</option>
+                <option value="Gekündigt">Status: Gekündigt</option>
               </select>
 
               <select
                 aria-label="Nach Zahlstatus filtern"
                 value={customerPayFilter}
                 onChange={(e) => {
-                  setCustomerPayFilter(e.target.value as 'all' | 'paid' | 'open' | 'overdue');
+                  setCustomerPayFilter(e.target.value as 'all' | PaymentStatus);
                   setPage(1);
                 }}
                 className={filterSelectClass}
               >
                 <option value="all">Zahlstatus: Alle</option>
-                <option value="paid">Zahlstatus: Bezahlt</option>
-                <option value="open">Zahlstatus: Offen</option>
-                <option value="overdue">Zahlstatus: Überfällig</option>
+                <option value="Bezahlt">Zahlstatus: Bezahlt</option>
+                <option value="Offen">Zahlstatus: Offen</option>
+                <option value="Fehlgeschlagen">Zahlstatus: Fehlgeschlagen</option>
               </select>
 
               <select
@@ -1189,14 +1661,14 @@ export function AdminPortal({
                 type="button"
                 onClick={resetCustomerFilters}
                 title="Filter zurücksetzen"
-                className="relative inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 transition-colors whitespace-nowrap"
+                className="relative inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 transition-colors whitespace-nowrap"
               >
                 <Filter className="w-3.5 h-3.5" />
                 <span>Filter</span>
                 {hasActiveCustomerFilters && (
                   <span
                     aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[#FF6B00] -mr-0.5"
+                    className="w-2 h-2 rounded-full bg-[#1D4ED8] -mr-0.5"
                   />
                 )}
               </button>
@@ -1213,7 +1685,7 @@ export function AdminPortal({
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="px-4 py-2.5 bg-[#EFF6FF] dark:bg-[#0E2A4D] border-b border-[#DCE2EC] dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div className="px-4 py-2.5 bg-[#EFF6FF] dark:bg-[#162033] border-b border-[#DCE2EC] dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-[#0A1F44] dark:text-white tabular-nums">
                   {selectedIds.length} ausgewählt
                 </span>
@@ -1223,7 +1695,7 @@ export function AdminPortal({
                     onClick={() =>
                       handleExportCustomers(customers.filter((c) => selectedIds.includes(c.id)))
                     }
-                    className="text-[#1D4ED8] dark:text-sky-300 font-semibold hover:underline"
+                    className="text-[#1D4ED8] dark:text-[#60A5FA] font-semibold hover:underline"
                   >
                     Auswahl als CSV exportieren
                   </button>
@@ -1276,14 +1748,14 @@ export function AdminPortal({
               <div className="overflow-x-auto xl:overflow-visible">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4F6F9] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                    <tr className="bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                       <th className="py-3 pl-4 pr-2 w-10">
                         <input
                           type="checkbox"
                           checked={allOnPageSelected}
                           onChange={toggleSelectAllOnPage}
                           aria-label="Alle Kunden auf dieser Seite auswählen"
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
                         />
                       </th>
                       <th className="py-3 px-3">
@@ -1299,6 +1771,7 @@ export function AdminPortal({
                         </button>
                       </th>
                       {visibleCols.contact && <th className="py-3 px-3">Kontakt</th>}
+                      {visibleCols.tenant && <th className="py-3 px-3">Tenant / Docker</th>}
                       <th className="py-3 px-3">Tarif</th>
                       <th className="py-3 px-3">Status</th>
                       <th className="py-3 px-3">Zahlstatus</th>
@@ -1309,17 +1782,18 @@ export function AdminPortal({
                   </thead>
                   <tbody className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70 text-[13px]">
                     {paginatedCustomers.map((c, rowIdx) => {
-                      const pay = customerPaySummary.get(c.id);
+                      const payStatus = resolveCustomerPaymentStatus(c);
                       const checked = selectedIds.includes(c.id);
                       const openUpward =
                         paginatedCustomers.length > 2 && rowIdx >= paginatedCustomers.length - 2;
+                      const safePb = safeExternalUrl(c.pb_url);
                       return (
                         <tr
                           key={c.id}
                           className={`transition-colors ${
                             checked
-                              ? 'bg-[#EFF6FF]/60 dark:bg-[#0E2A4D]/50'
-                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/55'
+                              ? 'bg-[#EFF6FF]/60 dark:bg-[#1D4ED8]/15'
+                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#111827]'
                           }`}
                         >
                           <td className={`${rowPadY} pl-4 pr-2`}>
@@ -1328,26 +1802,29 @@ export function AdminPortal({
                               checked={checked}
                               onChange={() => toggleSelectOne(c.id)}
                               aria-label={`${c.name} auswählen`}
-                              className="rounded border-slate-300 dark:border-slate-600 accent-[#0A1F44] dark:accent-[#FF6B00]"
+                              className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
                             />
                           </td>
                           <td className={`${rowPadY} px-3`}>
-                            <div className="flex items-center gap-3 min-w-[180px]">
-                              <InitialsAvatar name={c.name} seed={c.id} />
+                            <button
+                              type="button"
+                              onClick={() => setDetailCustomer(c)}
+                              className="flex items-center gap-3 min-w-[180px] text-left group"
+                            >
+                              <InitialsAvatar name={c.company || c.name} seed={c.id} />
                               <div className="min-w-0">
-                                <p className="font-medium text-[#0A1F44] dark:text-white truncate">
-                                  {c.name}
+                                <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA] transition-colors truncate">
+                                  {c.company || c.name}
                                 </p>
                                 <p className="text-[11.5px] text-[#64748B] dark:text-slate-400 tabular-nums truncate">
-                                  {formatCustomerCode(c.customer_number, c.id)}
-                                  {c.company ? ` · ${c.company}` : ''}
+                                  {formatCustomerCode(c.customer_number, c.id)} · {c.name}
                                 </p>
                               </div>
-                            </div>
+                            </button>
                           </td>
                           {visibleCols.contact && (
                             <td className={`${rowPadY} px-3`}>
-                              <p className="text-[#0F172A] dark:text-slate-100 truncate max-w-[220px]">
+                              <p className="text-[#0F172A] dark:text-slate-100 truncate max-w-[200px]">
                                 {c.email}
                               </p>
                               <p className="text-[11.5px] text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
@@ -1355,17 +1832,40 @@ export function AdminPortal({
                               </p>
                             </td>
                           )}
+                          {visibleCols.tenant && (
+                            <td className={`${rowPadY} px-3`}>
+                              <p className="font-mono text-xs text-[#0A1F44] dark:text-slate-200 truncate">
+                                {c.tenant_slug || '–'}
+                                {c.docker_container ? ` (${c.docker_container})` : ''}
+                              </p>
+                              {safePb ? (
+                                <a
+                                  href={safePb}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#1D4ED8] dark:text-[#60A5FA] hover:underline mt-0.5 truncate max-w-[200px]"
+                                >
+                                  <span className="truncate">{safePb.replace(/^https?:\/\//, '')}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                </a>
+                              ) : (
+                                <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                                  Kein PB Link
+                                </p>
+                              )}
+                            </td>
+                          )}
                           <td className={`${rowPadY} px-3`}>
                             <TariffBadge plan={c.plan} price={c.plan_price} />
                           </td>
                           <td className={`${rowPadY} px-3`}>
-                            <AccountStatusLabel status={c.account_status} />
+                            <CustomerStatusLabel
+                              customerStatus={c.customer_status}
+                              accountStatus={c.account_status}
+                            />
                           </td>
                           <td className={`${rowPadY} px-3`}>
-                            <InvoiceStatusLabel
-                              status={pay ? pay.status : 'paid'}
-                              openCount={pay?.openCount}
-                            />
+                            <PaymentStatusLabel status={payStatus} />
                           </td>
                           {visibleCols.activity && (
                             <td
@@ -1385,12 +1885,9 @@ export function AdminPortal({
                             <div className="inline-flex items-center gap-1.5 justify-end relative">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setEditingCustomer(c);
-                                  setCustomerModalOpen(true);
-                                }}
-                                aria-label="Details ansehen"
-                                title="Details ansehen"
+                                onClick={() => setDetailCustomer(c)}
+                                aria-label="Kundendetail ansehen"
+                                title="Kundendetail"
                                 className={ICON_BTN_CLASS}
                               >
                                 <Eye className="w-4 h-4" />
@@ -1421,8 +1918,18 @@ export function AdminPortal({
                               {openRowMenuId === c.id && (
                                 <div
                                   onClick={(e) => e.stopPropagation()}
-                                  className={`absolute right-0 ${openUpward ? 'bottom-9' : 'top-9'} w-48 rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-700 shadow-lg py-1 z-30 text-left`}
+                                  className={`absolute right-0 ${openUpward ? 'bottom-9' : 'top-9'} w-48 rounded-xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-700 shadow-lg py-1 z-30 text-left`}
                                 >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenRowMenuId(null);
+                                      setDetailCustomer(c);
+                                    }}
+                                    className="w-full px-3.5 py-2 text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F4F6F9] dark:hover:bg-slate-800 text-left"
+                                  >
+                                    Kundendetail öffnen
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1439,6 +1946,7 @@ export function AdminPortal({
                                     onClick={() => {
                                       setOpenRowMenuId(null);
                                       setEditingOrder(null);
+                                      setDefaultModalCustomerId(c.id);
                                       setOrderModalOpen(true);
                                     }}
                                     className="w-full px-3.5 py-2 text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F4F6F9] dark:hover:bg-slate-800 text-left"
@@ -1450,6 +1958,7 @@ export function AdminPortal({
                                     onClick={() => {
                                       setOpenRowMenuId(null);
                                       setEditingInvoice(null);
+                                      setDefaultModalCustomerId(c.id);
                                       setInvoiceModalOpen(true);
                                     }}
                                     className="w-full px-3.5 py-2 text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F4F6F9] dark:hover:bg-slate-800 text-left"
@@ -1496,7 +2005,7 @@ export function AdminPortal({
                       onClick={() => setPage(item)}
                       className={`w-8 h-8 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
                         item === safePage
-                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
+                          ? activeChipClass
                           : 'border-transparent text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
                       }`}
                     >
@@ -1533,166 +2042,146 @@ export function AdminPortal({
         </div>
       )}
 
-      {/* ==================== DASHBOARD ==================== */}
-      {activeTab === 'dashboard' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
-                Admin Dashboard
-              </h1>
-              <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-                Alle Kunden, Aufträge und Umsätze im Überblick.
-              </p>
-            </div>
-            <button type="button" onClick={loadData} disabled={loading} className={SECONDARY_BTN_CLASS}>
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span>Aktualisieren</span>
-            </button>
+      {/* ==================== TESTPHASEN ==================== */}
+      {activeTab === 'trials' && (
+        <div className="space-y-5">
+          <div>
+            <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
+              Testphasen
+            </h1>
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+              Kunden im laufenden oder abgelaufenen Testzeitraum verwalten und aktivieren.
+            </p>
           </div>
 
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <KpiCard
-              label="Umsatz (bezahlt)"
-              value={formatCurrencyCompact(totalRevenue)}
-              tone="blue"
-              icon={<Euro className="w-5 h-5" />}
-              delta={revenueDelta}
-              deltaTone="positive"
-              subtext={`Diesen Monat: ${formatCurrencyCompact(currentMonthRevenue)}`}
+              label="Testphasen gesamt"
+              value={trialCustomers.length}
+              tone="blueSoft"
+              icon={<Hourglass className="w-5 h-5" />}
             />
             <KpiCard
-              label="Aktive Kunden"
-              value={activeCustomers.length}
-              tone="navy"
-              icon={<Users className="w-5 h-5" />}
-              subtext={activeShareText}
+              label="Laufend"
+              value={trialCustomers.length - expiredTrialCustomers.length}
+              tone="emerald"
+              icon={<Check className="w-5 h-5" />}
             />
             <KpiCard
-              label="Offene Aufträge"
-              value={openOrders.length}
-              tone="orange"
-              icon={<FileText className="w-5 h-5" />}
-              delta={overdueOrdersCount > 0 ? `${overdueOrdersCount} überfällig` : undefined}
-              deltaTone="danger"
-              subtext={`${orders.length} insgesamt`}
-            />
-            <KpiCard
-              label="Offene Rechnungen"
-              value={formatCurrencyCompact(totalOpenAmount)}
-              tone="peach"
-              icon={<Clock className="w-5 h-5" />}
-              subtext={`${unpaidInvoices.length} Rechnungen offen`}
+              label="Abgelaufen"
+              value={expiredTrialCustomers.length}
+              tone="danger"
+              icon={<AlertCircle className="w-5 h-5" />}
             />
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <section className={`lg:col-span-7 ${CARD_CLASS} overflow-hidden`}>
-              <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E9F0] dark:border-slate-800">
-                <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                  Letzte Rechnungen
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('invoices')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-sky-400 hover:underline"
-                >
-                  <span>Alle ansehen</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+          <section className={`${CARD_CLASS} overflow-hidden`}>
+            {loading ? (
+              <SkeletonRows rows={4} />
+            ) : trialCustomers.length === 0 ? (
+              <EmptyState
+                title="Keine aktiven Testphasen"
+                description="Neue Kunden mit Status „Testphase“ erscheinen automatisch hier."
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                      <th className="py-3 px-4">Kunde</th>
+                      <th className="py-3 px-4">Tenant / PB</th>
+                      <th className="py-3 px-4">Tarif</th>
+                      <th className="py-3 px-4">Testphase endet am</th>
+                      <th className="py-3 px-4 text-right">Aktionen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70 text-[13px]">
+                    {trialCustomers.map((c) => {
+                      const endMs = c.trial_ends_at ? new Date(c.trial_ends_at).getTime() : NaN;
+                      const diffDays = Number.isNaN(endMs)
+                        ? null
+                        : Math.ceil((endMs - nowMs) / (1000 * 60 * 60 * 24));
+                      const isExpired = diffDays !== null && diffDays < 0;
+                      const safePb = safeExternalUrl(c.pb_url);
+                      return (
+                        <tr
+                          key={c.id}
+                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
+                        >
+                          <td className="py-3.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() => setDetailCustomer(c)}
+                              className="text-left group"
+                            >
+                              <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA]">
+                                {c.company || c.name}
+                              </p>
+                              <p className="text-xs text-[#64748B] dark:text-slate-400">
+                                {formatCustomerCode(c.customer_number, c.id)} · {c.email}
+                              </p>
+                            </button>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-xs text-[#334155] dark:text-slate-300">
+                            <p>{c.tenant_slug || '–'}</p>
+                            {safePb && (
+                              <a
+                                href={safePb}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                              >
+                                {safePb.replace(/^https?:\/\//, '')}
+                              </a>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <TariffBadge plan={c.plan} price={c.plan_price} />
+                          </td>
+                          <td className="py-3.5 px-4 tabular-nums">
+                            <p className="text-xs font-semibold text-[#0A1F44] dark:text-white">
+                              {formatDate(c.trial_ends_at)}
+                            </p>
+                            {diffDays !== null && (
+                              <p
+                                className={`text-[11px] font-medium mt-0.5 ${
+                                  isExpired
+                                    ? 'text-[#DC2626] dark:text-rose-400'
+                                    : 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                                }`}
+                              >
+                                {isExpired
+                                  ? `${Math.abs(diffDays)} Tage abgelaufen`
+                                  : `Noch ${diffDays} Tage`}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleExtendTrial(c)}
+                                className={SECONDARY_BTN_CLASS}
+                              >
+                                +14 Tage
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleActivateTrialCustomer(c)}
+                                className={PRIMARY_BTN_CLASS}
+                              >
+                                Aktivieren
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              {loading ? (
-                <SkeletonRows rows={4} />
-              ) : invoices.length === 0 ? (
-                <EmptyState
-                  title="Keine Rechnungen vorhanden"
-                  description="Erstelle deine erste Rechnung im Bereich Rechnungen."
-                />
-              ) : (
-                <div className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70">
-                  {invoices.slice(0, 6).map((inv) => (
-                    <div
-                      key={inv.id}
-                      className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#0A1F44] dark:text-white truncate">
-                          {getCustomerLabel(inv.customer, inv.expand?.customer)}
-                        </p>
-                        <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
-                          {inv.invoice_number} · {formatCurrency(inv.amount)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <InvoiceStatusLabel status={inv.status} />
-                        {inv.status !== 'paid' && (
-                          <button
-                            type="button"
-                            onClick={() => handleSendReminder(inv)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F5F9] dark:bg-slate-800 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 text-[#0A1F44] dark:text-slate-100"
-                          >
-                            <Bell className="w-3.5 h-3.5" />
-                            <span>Erinnern</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className={`lg:col-span-5 ${CARD_CLASS} overflow-hidden`}>
-              <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E9F0] dark:border-slate-800">
-                <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                  Aktuelle Aufträge
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('orders')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-sky-400 hover:underline"
-                >
-                  <span>Alle ansehen</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              {loading ? (
-                <SkeletonRows rows={4} />
-              ) : openOrders.length === 0 ? (
-                <EmptyState
-                  title="Keine offenen Aufträge"
-                  description="Alle Aufträge sind abgeschlossen oder noch nicht angelegt."
-                />
-              ) : (
-                <div className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70">
-                  {openOrders.slice(0, 5).map((order) => (
-                    <button
-                      key={order.id}
-                      type="button"
-                      onClick={() => {
-                        setEditingOrder(order);
-                        setOrderModalOpen(true);
-                      }}
-                      className="w-full text-left px-5 py-3.5 hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#0A1F44] dark:text-white truncate">
-                          {order.title}
-                        </p>
-                        <OrderStatusLabel status={order.status} />
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
-                          {getCustomerLabel(order.customer, order.expand?.customer)}
-                        </p>
-                        <ProgressBar value={order.progress} className="w-24 shrink-0" />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1708,14 +2197,12 @@ export function AdminPortal({
                 Laufende, geplante und abgeschlossene Aufträge als Kanban oder Liste.
               </p>
             </div>
-            <div className="inline-flex items-center p-1 rounded-lg bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-800 self-start">
+            <div className="inline-flex items-center p-1 rounded-lg bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-800 self-start">
               <button
                 type="button"
                 onClick={() => setOrderView('kanban')}
                 className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
-                  orderView === 'kanban'
-                    ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
-                    : 'border-transparent text-[#475569] dark:text-slate-300'
+                  orderView === 'kanban' ? activeChipClass : inactiveChipClass
                 }`}
               >
                 Kanban
@@ -1724,9 +2211,7 @@ export function AdminPortal({
                 type="button"
                 onClick={() => setOrderView('list')}
                 className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
-                  orderView === 'list'
-                    ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
-                    : 'border-transparent text-[#475569] dark:text-slate-300'
+                  orderView === 'list' ? activeChipClass : inactiveChipClass
                 }`}
               >
                 Liste
@@ -1773,11 +2258,11 @@ export function AdminPortal({
                 ] as const
               ).map((col) => (
                 <section key={col.key} className={`${CARD_CLASS} overflow-hidden`}>
-                  <div className="px-4 py-3.5 bg-[#F4F6F9] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 flex items-center justify-between">
+                  <div className="px-4 py-3.5 bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 flex items-center justify-between">
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0A1F44] dark:text-slate-200">
                       {col.title}
                     </h2>
-                    <span className="text-xs font-semibold tabular-nums bg-white dark:bg-slate-800 text-[#0A1F44] dark:text-slate-200 border border-[#E5E9F0] dark:border-slate-700 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-semibold tabular-nums bg-[#1D4ED8] text-white px-2 py-0.5 rounded-full">
                       {col.items.length}
                     </span>
                   </div>
@@ -1790,7 +2275,7 @@ export function AdminPortal({
                       {col.items.map((order) => (
                         <div
                           key={order.id}
-                          className="p-4 space-y-3 hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
+                          className="p-4 space-y-3 hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <button
@@ -1801,7 +2286,7 @@ export function AdminPortal({
                               }}
                               className="text-left min-w-0"
                             >
-                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-[#FF6B00] transition-colors">
+                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors">
                                 {order.title}
                               </p>
                               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
@@ -1828,7 +2313,7 @@ export function AdminPortal({
                                       col.key === 'planned' ? 'in_progress' : 'completed',
                                     )
                                   }
-                                  className="text-xs font-semibold text-[#2563EB] dark:text-sky-400 hover:underline whitespace-nowrap"
+                                  className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline whitespace-nowrap"
                                 >
                                   {col.key === 'planned' ? 'Starten' : 'Abschließen'}
                                 </button>
@@ -1864,7 +2349,7 @@ export function AdminPortal({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#F4F6F9] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                      <tr className="bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                         <th className="py-3 px-4">Auftrag</th>
                         <th className="py-3 px-4">Kunde</th>
                         <th className="py-3 px-4">Fortschritt</th>
@@ -1877,7 +2362,7 @@ export function AdminPortal({
                       {filteredOrders.map((order) => (
                         <tr
                           key={order.id}
-                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
+                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                         >
                           <td className="py-3.5 px-4">
                             <p className="font-semibold text-[#0A1F44] dark:text-white">
@@ -1969,6 +2454,11 @@ export function AdminPortal({
                     ['all', 'Alle', invoices.length],
                     ['open', 'Offen', invoices.filter((i) => i.status === 'open').length],
                     ['overdue', 'Überfällig', invoices.filter((i) => i.status === 'overdue').length],
+                    [
+                      'failed',
+                      'Fehlgeschlagen',
+                      invoices.filter((i) => i.status === 'failed').length,
+                    ],
                     ['paid', 'Bezahlt', paidInvoices.length],
                   ] as const
                 ).map(([val, label, count]) => {
@@ -1979,16 +2469,14 @@ export function AdminPortal({
                       type="button"
                       onClick={() => setInvoiceFilter(val)}
                       className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                        active
-                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
-                          : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+                        active ? activeChipClass : inactiveChipClass
                       }`}
                     >
                       <span>{label}</span>
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-[#FF6B00]/20 text-[#9A3412] dark:text-[#FFA45B]'
+                            ? 'bg-[#1D4ED8] text-white'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -2006,7 +2494,7 @@ export function AdminPortal({
                   value={invoiceSearch}
                   onChange={(e) => setInvoiceSearch(e.target.value)}
                   placeholder="Nummer oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
@@ -2022,87 +2510,98 @@ export function AdminPortal({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4F6F9] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                    <tr className="bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                       <th className="py-3 px-4">Nummer</th>
                       <th className="py-3 px-4">Kunde</th>
                       <th className="py-3 px-4">Fällig am</th>
-                      <th className="py-3 px-4 text-right">Betrag</th>
+                      <th className="py-3 px-4 text-right">Betrag (inkl. MwSt.)</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4 text-right">Aktionen</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EDF0F5] dark:divide-slate-800/70 text-[13px]">
-                    {filteredInvoices.map((inv) => (
-                      <tr
-                        key={inv.id}
-                        className="hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
-                      >
-                        <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#0A1F44] dark:text-white tabular-nums whitespace-nowrap">
-                          {inv.invoice_number}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <p className="font-semibold text-[#0A1F44] dark:text-white">
-                            {getCustomerLabel(inv.customer, inv.expand?.customer)}
-                          </p>
-                          {inv.description && (
-                            <p className="text-xs text-[#64748B] dark:text-slate-400 truncate max-w-[240px]">
-                              {inv.description}
+                    {filteredInvoices.map((inv) => {
+                      const gross =
+                        typeof inv.amount_gross === 'number' && inv.amount_gross > 0
+                          ? inv.amount_gross
+                          : Number(((inv.amount || 0) * 1.19).toFixed(2));
+                      return (
+                        <tr
+                          key={inv.id}
+                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
+                        >
+                          <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#0A1F44] dark:text-white tabular-nums whitespace-nowrap">
+                            {inv.invoice_number}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="font-semibold text-[#0A1F44] dark:text-white">
+                              {getCustomerLabel(inv.customer, inv.expand?.customer)}
                             </p>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs text-[#334155] dark:text-slate-300 tabular-nums whitespace-nowrap">
-                          {formatDate(inv.due_at)}
-                        </td>
-                        <td className="py-3.5 px-4 text-right font-semibold text-[#0A1F44] dark:text-white tabular-nums whitespace-nowrap">
-                          {formatCurrency(inv.amount)}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <InvoiceStatusLabel status={inv.status} />
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            {inv.pdf_file && (
-                              <ProtectedDownloadButton
-                                record={inv}
-                                filename={inv.pdf_file}
-                                label="PDF"
-                                onError={(m) => onNotify(m, 'error')}
-                              />
+                            {inv.description && (
+                              <p className="text-xs text-[#64748B] dark:text-slate-400 truncate max-w-[240px]">
+                                {inv.description}
+                              </p>
                             )}
-                            {inv.status !== 'paid' && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleMarkInvoicePaid(inv)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#DCFCE7] dark:bg-emerald-500/15 hover:bg-[#BBF7D0] dark:hover:bg-emerald-500/25 text-[#15803D] dark:text-emerald-300 whitespace-nowrap"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>Bezahlt</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSendReminder(inv)}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F5F9] dark:bg-slate-800 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 text-[#0A1F44] dark:text-slate-100 whitespace-nowrap"
-                                >
-                                  Mahnen
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingInvoice(inv);
-                                setInvoiceModalOpen(true);
-                              }}
-                              aria-label="Rechnung bearbeiten"
-                              className={ICON_BTN_CLASS}
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-[#334155] dark:text-slate-300 tabular-nums whitespace-nowrap">
+                            {formatDate(inv.due_at)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right tabular-nums whitespace-nowrap">
+                            <p className="font-semibold text-[#0A1F44] dark:text-white">
+                              {formatCurrency(gross)}
+                            </p>
+                            <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                              Netto {formatCurrency(inv.amount)}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <InvoiceStatusLabel status={inv.status} />
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {inv.pdf_file && (
+                                <ProtectedDownloadButton
+                                  record={inv}
+                                  filename={inv.pdf_file}
+                                  label="PDF"
+                                  onError={(m) => onNotify(m, 'error')}
+                                />
+                              )}
+                              {inv.status !== 'paid' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarkInvoicePaid(inv)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#DCFCE7] dark:bg-emerald-500/15 hover:bg-[#BBF7D0] dark:hover:bg-emerald-500/25 text-[#15803D] dark:text-emerald-300 whitespace-nowrap"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Bezahlt</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSendReminder(inv)}
+                                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F5F9] dark:bg-slate-800 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 text-[#0A1F44] dark:text-slate-100 whitespace-nowrap"
+                                  >
+                                    Mahnen
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingInvoice(inv);
+                                  setInvoiceModalOpen(true);
+                                }}
+                                aria-label="Rechnung bearbeiten"
+                                className={ICON_BTN_CLASS}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -2119,22 +2618,27 @@ export function AdminPortal({
               Pakete & Tarife
             </h1>
             <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-              Übersicht der aktiven BRUCTA Tarife und monatlichen Abonnements.
+              Aktive BRUCTA Tarife (STANDALONE / COMPLETE / TEAM) und monatliches Volumen.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {(['STARTER', 'KOMPLETT', 'PRO'] as PlanName[]).map((planKey) => {
+            {(['STANDALONE', 'COMPLETE', 'TEAM'] as PlanName[]).map((planKey) => {
               const info = PLAN_CATALOG[planKey];
-              const assigned = customers.filter((c) => (c.plan || 'STARTER') === planKey);
-              const activeAssigned = assigned.filter((c) => c.account_status !== 'paused');
+              const assigned = customers.filter((c) => normalizePlan(c.plan) === planKey);
+              const activeAssigned = assigned.filter(
+                (c) => normalizeCustomerStatus(c.customer_status, c.account_status) === 'Aktiv',
+              );
               const monthlyTotal = activeAssigned.reduce((sum, c) => {
                 const p =
                   typeof c.plan_price === 'number' && c.plan_price > 0 ? c.plan_price : info.price;
                 return sum + p;
               }, 0);
               return (
-                <section key={planKey} className={`${CARD_CLASS} p-6 flex flex-col justify-between gap-6`}>
+                <section
+                  key={planKey}
+                  className={`${CARD_CLASS} p-6 flex flex-col justify-between gap-6`}
+                >
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <TariffBadge plan={planKey} price={info.price} />
@@ -2155,7 +2659,7 @@ export function AdminPortal({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#64748B] dark:text-slate-400">Monatsvolumen</span>
+                      <span className="text-[#64748B] dark:text-slate-400">MRR-Beitrag</span>
                       <span className="font-semibold text-[#0A1F44] dark:text-white tabular-nums">
                         {formatCurrencyCompact(monthlyTotal)}
                       </span>
@@ -2203,9 +2707,7 @@ export function AdminPortal({
                       type="button"
                       onClick={() => setDocCategory(cat)}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                        docCategory === cat
-                          ? 'bg-[#FF6B00]/15 text-[#C2410C] dark:text-[#FF8A2B] border-[#FF6B00]/30'
-                          : 'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+                        docCategory === cat ? activeChipClass : inactiveChipClass
                       }`}
                     >
                       {cat === 'all' ? 'Alle' : cat}
@@ -2220,7 +2722,7 @@ export function AdminPortal({
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Dokument oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
             </div>
@@ -2237,7 +2739,7 @@ export function AdminPortal({
                 {filteredDocuments.map((doc) => (
                   <div
                     key={doc.id}
-                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#0A1F44] dark:text-white truncate">
@@ -2304,7 +2806,7 @@ export function AdminPortal({
             <KpiCard
               label="Ausgaben"
               value={formatCurrencyCompact(totalExpenses)}
-              tone="orange"
+              tone="blueSoft"
               icon={<TrendingUp className="w-5 h-5" />}
             />
             <KpiCard
@@ -2316,7 +2818,7 @@ export function AdminPortal({
             <KpiCard
               label="Offene Forderungen"
               value={formatCurrencyCompact(totalOpenAmount)}
-              tone="peach"
+              tone="danger"
               icon={<Clock className="w-5 h-5" />}
               subtext={`${unpaidInvoices.length} Rechnungen`}
             />
@@ -2329,11 +2831,11 @@ export function AdminPortal({
               </h2>
               <div className="flex items-center gap-4 text-xs text-[#64748B] dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#2563EB]" aria-hidden="true" />
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]" aria-hidden="true" />
                   Einnahmen
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#FF6B00]" aria-hidden="true" />
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#64748B]" aria-hidden="true" />
                   Ausgaben
                 </span>
               </div>
@@ -2347,12 +2849,12 @@ export function AdminPortal({
                     <div className="w-full flex-1 flex items-end justify-center gap-1.5">
                       <div
                         title={`Einnahmen ${bucket.label}: ${formatCurrency(bucket.income)}`}
-                        className="w-3.5 sm:w-5 rounded-t-md bg-[#2563EB] min-h-[3px]"
+                        className="w-3.5 sm:w-5 rounded-t-md bg-[#1D4ED8] min-h-[3px]"
                         style={{height: `${bucket.income > 0 ? Math.max(6, incPct) : 2}%`}}
                       />
                       <div
                         title={`Ausgaben ${bucket.label}: ${formatCurrency(bucket.expense)}`}
-                        className="w-3.5 sm:w-5 rounded-t-md bg-[#FF6B00] min-h-[3px]"
+                        className="w-3.5 sm:w-5 rounded-t-md bg-[#64748B] min-h-[3px]"
                         style={{height: `${bucket.expense > 0 ? Math.max(6, expPct) : 2}%`}}
                       />
                     </div>
@@ -2382,7 +2884,7 @@ export function AdminPortal({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#F4F6F9] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                    <tr className="bg-[#F4F6F9] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                       <th className="py-3 px-4">Bezeichnung</th>
                       <th className="py-3 px-4">Kategorie</th>
                       <th className="py-3 px-4">Datum</th>
@@ -2394,7 +2896,7 @@ export function AdminPortal({
                     {expenses.map((exp) => (
                       <tr
                         key={exp.id}
-                        className="hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50 transition-colors"
+                        className="hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                       >
                         <td className="py-3.5 px-4">
                           <p className="font-semibold text-[#0A1F44] dark:text-white">{exp.title}</p>
@@ -2465,7 +2967,7 @@ export function AdminPortal({
                     value={chatSearch}
                     onChange={(e) => setChatSearch(e.target.value)}
                     placeholder="Kunde suchen..."
-                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#061325] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#061325] focus:border-[#FF6B00] focus:outline-none"
+                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#162033] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
               </div>
@@ -2484,18 +2986,22 @@ export function AdminPortal({
                         onClick={() => setActiveChatCustomerId(t.customer.id)}
                         className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
                           active
-                            ? 'bg-[#EFF6FF] dark:bg-[#0E2A4D]'
-                            : 'hover:bg-[#F8FAFC] dark:hover:bg-[#0E2748]/50'
+                            ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20'
+                            : 'hover:bg-[#F8FAFC] dark:hover:bg-[#111827]'
                         }`}
                       >
-                        <InitialsAvatar name={t.customer.name} seed={t.customer.id} size="sm" />
+                        <InitialsAvatar
+                          name={t.customer.company || t.customer.name}
+                          seed={t.customer.id}
+                          size="sm"
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-[#0A1F44] dark:text-white truncate">
-                              {t.customer.name}
+                              {t.customer.company || t.customer.name}
                             </span>
                             {t.unread > 0 && (
-                              <span className="bg-[#FF6B00] text-white text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
+                              <span className="bg-[#1D4ED8] text-white text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
                                 {t.unread}
                               </span>
                             )}
@@ -2519,7 +3025,7 @@ export function AdminPortal({
                 />
               ) : (
                 <>
-                  <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#07182E] border-b border-[#E5E9F0] dark:border-slate-800 flex items-center gap-3 shrink-0">
+                  <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111827] border-b border-[#E5E9F0] dark:border-slate-800 flex items-center gap-3 shrink-0">
                     <InitialsAvatar
                       name={getCustomerLabel(activeChatCustomerId)}
                       seed={activeChatCustomerId}
@@ -2534,7 +3040,7 @@ export function AdminPortal({
                       </p>
                     </div>
                   </div>
-                  <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 bg-[#F4F6F9]/50 dark:bg-[#051224]/40">
+                  <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4 bg-[#F4F6F9]/50 dark:bg-[#0B1220]/60">
                     {activeThreadMessages.length === 0 ? (
                       <EmptyState
                         title="Noch keine Nachrichten"
@@ -2551,8 +3057,8 @@ export function AdminPortal({
                             <div
                               className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                 isAdminMsg
-                                  ? 'bg-[#0A1F44] dark:bg-[#FF6B00] text-white rounded-br-sm'
-                                  : 'bg-white dark:bg-[#0E2748] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
+                                  ? 'bg-[#1D4ED8] text-white rounded-br-sm'
+                                  : 'bg-white dark:bg-[#162033] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
                               }`}
                             >
                               {msg.body}
@@ -2570,7 +3076,7 @@ export function AdminPortal({
                   </div>
                   <form
                     onSubmit={handleSendReply}
-                    className="p-3.5 border-t border-[#E5E9F0] dark:border-slate-800 bg-white dark:bg-[#0A203C] flex items-center gap-2.5 shrink-0"
+                    className="p-3.5 border-t border-[#E5E9F0] dark:border-slate-800 bg-white dark:bg-[#0B1220] flex items-center gap-2.5 shrink-0"
                   >
                     <select
                       aria-label="Kanal"
@@ -2607,6 +3113,260 @@ export function AdminPortal({
         </div>
       )}
 
+      {/* ==================== RADAR (news / pricing / laws) ==================== */}
+      {(activeTab === 'radar_news' ||
+        activeTab === 'radar_pricing' ||
+        activeTab === 'radar_laws') && (
+        <div className="space-y-5">
+          <div>
+            <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
+              {TAB_TITLES[activeTab]}
+            </h1>
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+              {activeTab === 'radar_news'
+                ? 'Markt-, Plattform- und Infrastruktur-Updates für BRUCTA.'
+                : activeTab === 'radar_pricing'
+                  ? 'Tarif-Benchmarks, Margen und Abrechnungsmodelle (STANDALONE / COMPLETE / TEAM).'
+                  : 'Rechtliche Vorgaben, DSGVO-Löschfristen und E-Rechnungs-Compliance.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              {radarEntries
+                .filter((entry) => entry.section === activeTab)
+                .map((entry) => (
+                  <article key={entry.id} className={`${CARD_CLASS} p-5 space-y-2.5`}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              entry.impact === 'Hoch'
+                                ? 'bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA]'
+                                : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#475569] dark:text-slate-300'
+                            }`}
+                          >
+                            {entry.impact}
+                          </span>
+                          <span className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
+                            {formatDate(entry.date)}
+                            {entry.source ? ` · ${entry.source}` : ''}
+                          </span>
+                        </div>
+                        <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                          {entry.title}
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRadarEntries((prev) => prev.filter((item) => item.id !== entry.id))
+                        }
+                        aria-label="Radar-Eintrag entfernen"
+                        className={`${ICON_BTN_CLASS} hover:text-[#DC2626] dark:hover:text-rose-400`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
+                      {entry.summary}
+                    </p>
+                  </article>
+                ))}
+            </div>
+
+            <section className={`lg:col-span-5 ${CARD_CLASS} p-5`}>
+              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                Neuen Radar-Eintrag erfassen
+              </h2>
+              <form
+                onSubmit={(e) => handleAddRadarEntry(activeTab as RadarSection, e)}
+                className="mt-4 space-y-3.5"
+              >
+                <div>
+                  <label htmlFor="rad-title" className={LABEL_CLASS}>
+                    Titel *
+                  </label>
+                  <input
+                    id="rad-title"
+                    required
+                    maxLength={140}
+                    value={radarTitle}
+                    onChange={(e) => setRadarTitle(e.target.value)}
+                    placeholder="z. B. Neue SEPA-Gebührenordnung"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rad-sum" className={LABEL_CLASS}>
+                    Zusammenfassung *
+                  </label>
+                  <textarea
+                    id="rad-sum"
+                    required
+                    rows={3}
+                    maxLength={500}
+                    value={radarSummary}
+                    onChange={(e) => setRadarSummary(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="rad-src" className={LABEL_CLASS}>
+                      Quelle
+                    </label>
+                    <input
+                      id="rad-src"
+                      maxLength={80}
+                      value={radarSource}
+                      onChange={(e) => setRadarSource(e.target.value)}
+                      placeholder="z. B. Bundesanzeiger"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="rad-imp" className={LABEL_CLASS}>
+                      Priorität
+                    </label>
+                    <select
+                      id="rad-imp"
+                      value={radarImpact}
+                      onChange={(e) => setRadarImpact(e.target.value as 'Hoch' | 'Mittel' | 'Info')}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="Hoch">Hoch</option>
+                      <option value="Mittel">Mittel</option>
+                      <option value="Info">Info</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" className={`${PRIMARY_BTN_CLASS} w-full`}>
+                  <Plus className="w-4 h-4" />
+                  <span>In {activeTab} speichern</span>
+                </button>
+              </form>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== EINSTELLUNGEN ==================== */}
+      {activeTab === 'settings' && (
+        <div className="space-y-5 max-w-4xl">
+          <div>
+            <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
+              Einstellungen
+            </h1>
+            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
+              Mandanten-Infrastruktur, Docker/PocketBase-Vorlage und Portal-Konfiguration.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <section className={`${CARD_CLASS} p-6 space-y-4`}>
+              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                Tenant-Architektur (Isolierte PocketBase)
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
+                Jede Firma betreibt ihren eigenen Docker-Container und eine eigene PocketBase-Datenbank
+                (keine geteilte Multi-Tenant-Tabelle, kein <code className="font-mono">firma_id</code>).
+              </p>
+              <dl className="space-y-2.5 text-xs pt-2 border-t border-[#EDF0F5] dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Admin PocketBase</dt>
+                  <dd className="font-mono text-[#0A1F44] dark:text-white">pb-admin.bructa.de</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Tenant URL-Muster</dt>
+                  <dd className="font-mono text-[#0A1F44] dark:text-white">
+                    https://pb-&#123;slug&#125;.bructa.de
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Docker Container-Muster</dt>
+                  <dd className="font-mono text-[#0A1F44] dark:text-white">pb-&#123;slug&#125;</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Standard-Testphase</dt>
+                  <dd className="font-semibold text-[#0A1F44] dark:text-white">14 Tage</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">USt. / MwSt.-Satz</dt>
+                  <dd className="font-semibold text-[#0A1F44] dark:text-white">19 % DE</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className={`${CARD_CLASS} p-6 space-y-4`}>
+              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
+                Administrator-Konto & Status
+              </h2>
+              <dl className="space-y-2.5 text-xs pt-2 border-t border-[#EDF0F5] dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Angemeldet als</dt>
+                  <dd className="font-semibold text-[#0A1F44] dark:text-white">
+                    {session.user.name}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">E-Mail</dt>
+                  <dd className="font-mono text-[#0A1F44] dark:text-white">{session.user.email}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">Rolle</dt>
+                  <dd className="font-mono text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
+                    admin
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[#64748B] dark:text-slate-400">System / Status</dt>
+                  <dd>
+                    <a
+                      href="https://status.bructa.de"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                    >
+                      <span>status.bructa.de</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </div>
+      )}
+
+      <CustomerDetailModal
+        open={Boolean(detailCustomer)}
+        customer={detailCustomer}
+        derivedPaymentStatus={
+          detailCustomer ? resolveCustomerPaymentStatus(detailCustomer) : undefined
+        }
+        onClose={() => setDetailCustomer(null)}
+        onEdit={(c) => {
+          setEditingCustomer(c);
+          setCustomerModalOpen(true);
+        }}
+        onOpenChat={(custId) => {
+          setActiveChatCustomerId(custId);
+          setActiveTab('messages');
+        }}
+        onCreateOrder={(custId) => {
+          setEditingOrder(null);
+          setDefaultModalCustomerId(custId);
+          setOrderModalOpen(true);
+        }}
+        onCreateInvoice={(custId) => {
+          setEditingInvoice(null);
+          setDefaultModalCustomerId(custId);
+          setInvoiceModalOpen(true);
+        }}
+      />
+
       <CustomerModal
         open={customerModalOpen}
         customer={editingCustomer}
@@ -2621,6 +3381,7 @@ export function AdminPortal({
       <OrderModal
         open={orderModalOpen}
         order={editingOrder}
+        defaultCustomerId={defaultModalCustomerId}
         customers={customers}
         onClose={() => setOrderModalOpen(false)}
         onSaved={loadData}
@@ -2629,6 +3390,7 @@ export function AdminPortal({
       <InvoiceModal
         open={invoiceModalOpen}
         invoice={editingInvoice}
+        defaultCustomerId={defaultModalCustomerId}
         customers={customers}
         onClose={() => setInvoiceModalOpen(false)}
         onSaved={loadData}

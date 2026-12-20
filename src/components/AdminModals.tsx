@@ -1,28 +1,284 @@
 import {useEffect, useState, type FormEvent} from 'react';
+import {ExternalLink, Pencil, Server} from 'lucide-react';
 import {
   PLAN_CATALOG,
   type AccountStatus,
+  type CustomerStatus,
   type DocumentCategory,
   type ExpenseCategory,
   type InvoiceRecord,
   type InvoiceStatus,
   type OrderRecord,
   type OrderStatus,
+  type PaymentMethodType,
+  type PaymentStatus,
   type PlanName,
   type PortalUser,
   type ToastMessage,
 } from '../types/portal';
-import {getErrorMessage, pb, safeExternalUrl, toInputDate} from '../lib/pocketbase';
 import {
+  formatCurrency,
+  formatCustomerCode,
+  formatDate,
+  getErrorMessage,
+  normalizeCustomerStatus,
+  normalizePaymentMethod,
+  normalizePaymentStatus,
+  normalizePlan,
+  pb,
+  safeExternalUrl,
+  sanitizeSlug,
+  toInputDate,
+} from '../lib/pocketbase';
+import {
+  CustomerStatusLabel,
   INPUT_CLASS,
   LABEL_CLASS,
   Modal,
+  PaymentStatusLabel,
   PRIMARY_BTN_CLASS,
   SECONDARY_BTN_CLASS,
   SELECT_CLASS,
+  TariffBadge,
 } from './ui';
 
 type NotifyFn = (text: string, tone?: ToastMessage['tone']) => void;
+
+interface CustomerDetailModalProps {
+  open: boolean;
+  customer: PortalUser | null;
+  derivedPaymentStatus?: PaymentStatus;
+  onClose: () => void;
+  onEdit: (customer: PortalUser) => void;
+  onOpenChat: (customerId: string) => void;
+  onCreateOrder: (customerId: string) => void;
+  onCreateInvoice: (customerId: string) => void;
+}
+
+export function CustomerDetailModal({
+  open,
+  customer,
+  derivedPaymentStatus,
+  onClose,
+  onEdit,
+  onOpenChat,
+  onCreateOrder,
+  onCreateInvoice,
+}: CustomerDetailModalProps) {
+  if (!customer) return null;
+
+  const plan = normalizePlan(customer.plan);
+  const price =
+    typeof customer.plan_price === 'number' && customer.plan_price > 0
+      ? customer.plan_price
+      : PLAN_CATALOG[plan].price;
+  const safePbUrl = safeExternalUrl(customer.pb_url);
+  const resolvedPayStatus: PaymentStatus =
+    customer.payment_status || derivedPaymentStatus || 'Bezahlt';
+  const resolvedCustStatus: CustomerStatus = normalizeCustomerStatus(
+    customer.customer_status,
+    customer.account_status,
+  );
+  const addressParts = [
+    customer.strasse,
+    [customer.plz, customer.ort].filter(Boolean).join(' '),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={customer.company || customer.name}
+      subtitle={`${formatCustomerCode(customer.customer_number, customer.id)} · ${customer.email}`}
+      maxWidthClass="max-w-2xl"
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E9F0] dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <TariffBadge plan={plan} price={price} />
+            <CustomerStatusLabel
+              customerStatus={resolvedCustStatus}
+              accountStatus={customer.account_status}
+            />
+            <PaymentStatusLabel status={resolvedPayStatus} />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onEdit(customer);
+            }}
+            className={SECONDARY_BTN_CLASS}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Bearbeiten</span>
+          </button>
+        </div>
+
+        {/* Requested 11 Kundendetail fields */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Kundennummer</p>
+            <p className="mt-1 font-mono font-semibold text-[#0A1F44] dark:text-white tabular-nums">
+              {formatCustomerCode(customer.customer_number, customer.id)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Tenant Slug</p>
+            <p className="mt-1 font-mono font-semibold text-[#0A1F44] dark:text-white">
+              {customer.tenant_slug || '–'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Docker Container Name</p>
+            <p className="mt-1 font-mono font-semibold text-[#0A1F44] dark:text-white inline-flex items-center gap-1.5">
+              <Server className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              <span>{customer.docker_container || '–'}</span>
+            </p>
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-3">
+            <p className="text-[#64748B] dark:text-slate-400">PB URL</p>
+            {safePbUrl ? (
+              <a
+                href={safePbUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-flex items-center gap-1.5 font-mono font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline break-all"
+              >
+                <span>{safePbUrl}</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            ) : (
+              <p className="mt-1 font-mono text-[#0A1F44] dark:text-slate-200">
+                {customer.pb_url || '–'}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Tarif</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white">
+              {plan} ({formatCurrency(price)}/Monat)
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Status</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white">{resolvedCustStatus}</p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Testphase endet am</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white tabular-nums">
+              {formatDate(customer.trial_ends_at)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Vertragsstart</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white tabular-nums">
+              {formatDate(customer.contract_start || customer.created)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Nächste Abbuchung</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white tabular-nums">
+              {customer.next_billing_date
+                ? `${formatDate(customer.next_billing_date)} · ${formatCurrency(price)}`
+                : `– · ${formatCurrency(price)}`}
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Zahlungsmethode</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white">
+              {customer.payment_method || customer.payment_method_label || '–'}
+            </p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Zahlungsstatus</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white">{resolvedPayStatus}</p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Ansprechpartner</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white">{customer.name}</p>
+          </div>
+          <div>
+            <p className="text-[#64748B] dark:text-slate-400">Telefon</p>
+            <p className="mt-1 font-semibold text-[#0A1F44] dark:text-white tabular-nums">
+              {customer.phone || '–'}
+            </p>
+          </div>
+        </div>
+
+        {(addressParts || customer.ust_id || customer.rechnungs_email || customer.iban) && (
+          <div className="pt-4 border-t border-[#E5E9F0] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {addressParts && (
+              <div>
+                <p className="text-[#64748B] dark:text-slate-400">Adresse</p>
+                <p className="mt-1 text-[#0A1F44] dark:text-slate-200">{addressParts}</p>
+              </div>
+            )}
+            {customer.rechnungs_email && (
+              <div>
+                <p className="text-[#64748B] dark:text-slate-400">Rechnungs-E-Mail</p>
+                <p className="mt-1 text-[#0A1F44] dark:text-slate-200">{customer.rechnungs_email}</p>
+              </div>
+            )}
+            {customer.ust_id && (
+              <div>
+                <p className="text-[#64748B] dark:text-slate-400">USt-ID / Steuernummer</p>
+                <p className="mt-1 font-mono text-[#0A1F44] dark:text-slate-200">{customer.ust_id}</p>
+              </div>
+            )}
+            {customer.iban && (
+              <div>
+                <p className="text-[#64748B] dark:text-slate-400">IBAN / Kontoinhaber</p>
+                <p className="mt-1 font-mono text-[#0A1F44] dark:text-slate-200">
+                  {customer.iban}
+                  {customer.kontoinhaber ? ` (${customer.kontoinhaber})` : ''}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="pt-4 border-t border-[#E5E9F0] dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenChat(customer.id);
+            }}
+            className={SECONDARY_BTN_CLASS}
+          >
+            Nachricht schreiben
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onCreateOrder(customer.id);
+            }}
+            className={SECONDARY_BTN_CLASS}
+          >
+            Neuer Auftrag
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onCreateInvoice(customer.id);
+            }}
+            className={PRIMARY_BTN_CLASS}
+          >
+            Neue Rechnung
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 interface CustomerModalProps {
   open: boolean;
@@ -48,39 +304,92 @@ export function CustomerModal({
   const [customerNumber, setCustomerNumber] = useState('');
   const [company, setCompany] = useState('');
   const [phone, setPhone] = useState('');
-  const [plan, setPlan] = useState<PlanName>('KOMPLETT');
+  const [tenantSlug, setTenantSlug] = useState('');
+  const [pbUrl, setPbUrl] = useState('');
+  const [dockerContainer, setDockerContainer] = useState('');
+  const [plan, setPlan] = useState<PlanName>('COMPLETE');
   const [planPrice, setPlanPrice] = useState('99');
+  const [customerStatus, setCustomerStatus] = useState<CustomerStatus>('Aktiv');
+  const [trialEndsAt, setTrialEndsAt] = useState('');
+  const [contractStart, setContractStart] = useState('');
   const [nextBilling, setNextBilling] = useState('');
-  const [accountStatus, setAccountStatus] = useState<AccountStatus>('active');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('SEPA');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('Bezahlt');
+  const [strasse, setStrasse] = useState('');
+  const [plz, setPlz] = useState('');
+  const [ort, setOrt] = useState('');
+  const [ustId, setUstId] = useState('');
+  const [rechnungsEmail, setRechnungsEmail] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     if (customer) {
+      const p = normalizePlan(customer.plan);
       setName(customer.name || '');
       setEmail(customer.email || '');
       setPassword('');
       setCustomerNumber(customer.customer_number || '');
       setCompany(customer.company || '');
       setPhone(customer.phone || '');
-      const p = customer.plan || 'KOMPLETT';
+      setTenantSlug(customer.tenant_slug || '');
+      setPbUrl(customer.pb_url || '');
+      setDockerContainer(customer.docker_container || '');
       setPlan(p);
       setPlanPrice(String(customer.plan_price ?? PLAN_CATALOG[p].price));
+      setCustomerStatus(normalizeCustomerStatus(customer.customer_status, customer.account_status));
+      setTrialEndsAt(toInputDate(customer.trial_ends_at));
+      setContractStart(toInputDate(customer.contract_start || customer.created));
       setNextBilling(toInputDate(customer.next_billing_date));
-      setAccountStatus(customer.account_status || 'active');
+      setPaymentMethod(
+        normalizePaymentMethod(customer.payment_method, customer.payment_method_label) || 'SEPA',
+      );
+      setPaymentStatus(normalizePaymentStatus(customer.payment_status) || 'Bezahlt');
+      setStrasse(customer.strasse || '');
+      setPlz(customer.plz || '');
+      setOrt(customer.ort || '');
+      setUstId(customer.ust_id || '');
+      setRechnungsEmail(customer.rechnungs_email || customer.email || '');
     } else {
+      const today = new Date().toISOString().slice(0, 10);
       setName('');
       setEmail('');
       setPassword('');
-      setCustomerNumber('');
+      setCustomerNumber(String(Math.floor(10000 + Math.random() * 89999)));
       setCompany('');
       setPhone('');
-      setPlan('KOMPLETT');
+      setTenantSlug('');
+      setPbUrl('');
+      setDockerContainer('');
+      setPlan('COMPLETE');
       setPlanPrice('99');
-      setNextBilling('');
-      setAccountStatus('active');
+      setCustomerStatus('Testphase');
+      const trialEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      setTrialEndsAt(trialEnd);
+      setContractStart(today);
+      setNextBilling(trialEnd);
+      setPaymentMethod('SEPA');
+      setPaymentStatus('Offen');
+      setStrasse('');
+      setPlz('');
+      setOrt('');
+      setUstId('');
+      setRechnungsEmail('');
     }
   }, [open, customer]);
+
+  function handleSlugChange(raw: string) {
+    const clean = sanitizeSlug(raw);
+    const prevAutoPb = tenantSlug ? `https://pb-${tenantSlug}.bructa.de` : '';
+    const prevAutoDocker = tenantSlug ? `pb-${tenantSlug}` : '';
+    setTenantSlug(raw.toLowerCase().replace(/[^a-z0-9-]/g, ''));
+    if (!pbUrl || pbUrl === prevAutoPb) {
+      setPbUrl(clean ? `https://pb-${clean}.bructa.de` : '');
+    }
+    if (!dockerContainer || dockerContainer === prevAutoDocker) {
+      setDockerContainer(clean ? `pb-${clean}` : '');
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -95,6 +404,15 @@ export function CustomerModal({
       return;
     }
 
+    const trimmedPbUrl = pbUrl.trim();
+    if (trimmedPbUrl && !safeExternalUrl(trimmedPbUrl)) {
+      onNotify('Die PB URL muss eine gültige https://-Adresse sein.', 'error');
+      return;
+    }
+
+    const cleanSlug = sanitizeSlug(tenantSlug);
+    const accountStatus: AccountStatus = customerStatus === 'Gekündigt' ? 'paused' : 'active';
+
     setBusy(true);
     try {
       const payload: Record<string, unknown> = {
@@ -102,10 +420,24 @@ export function CustomerModal({
         customer_number: customerNumber.trim().slice(0, 40),
         company: company.trim().slice(0, 140),
         phone: phone.trim().slice(0, 40),
+        tenant_slug: cleanSlug,
+        pb_url: trimmedPbUrl,
+        docker_container: dockerContainer.trim().slice(0, 80),
         plan,
         plan_price: Math.max(0, Number(planPrice) || PLAN_CATALOG[plan].price),
-        next_billing_date: nextBilling ? new Date(nextBilling).toISOString() : '',
+        customer_status: customerStatus,
         account_status: accountStatus,
+        trial_ends_at: trialEndsAt ? new Date(trialEndsAt).toISOString() : '',
+        contract_start: contractStart ? new Date(contractStart).toISOString() : '',
+        next_billing_date: nextBilling ? new Date(nextBilling).toISOString() : '',
+        payment_method: paymentMethod,
+        payment_method_label: paymentMethod,
+        payment_status: paymentStatus,
+        strasse: strasse.trim().slice(0, 160),
+        plz: plz.trim().slice(0, 20),
+        ort: ort.trim().slice(0, 100),
+        ust_id: ustId.trim().slice(0, 40),
+        rechnungs_email: rechnungsEmail.trim().toLowerCase(),
       };
       if (isEdit && customer) {
         await pb.collection('users').update(customer.id, payload);
@@ -117,7 +449,7 @@ export function CustomerModal({
           emailVisibility: true,
           password,
           passwordConfirm: password,
-          role: 'customer',
+          role: 'kunde',
         });
         onNotify('Kunde wurde erfolgreich angelegt.', 'success');
       }
@@ -135,13 +467,14 @@ export function CustomerModal({
       open={open}
       onClose={onClose}
       title={isEdit ? customer?.name || 'Kunde bearbeiten' : 'Neuer Kunde'}
-      subtitle={isEdit ? customer?.email : 'Kundenkonto in PocketBase anlegen'}
+      subtitle={isEdit ? customer?.email : 'Kundenkonto inkl. Tenant-PB & Docker-Zuordnung anlegen'}
+      maxWidthClass="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="cust-name" className={LABEL_CLASS}>
-              Name *
+              Ansprechpartner / Name *
             </label>
             <input
               id="cust-name"
@@ -161,7 +494,7 @@ export function CustomerModal({
               maxLength={40}
               value={customerNumber}
               onChange={(e) => setCustomerNumber(e.target.value)}
-              placeholder="z. B. 2847"
+              placeholder="z. B. KD-67417"
               className={`${INPUT_CLASS} font-mono tabular-nums`}
             />
           </div>
@@ -171,14 +504,17 @@ export function CustomerModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="cust-email" className={LABEL_CLASS}>
-                E-Mail *
+                Login E-Mail *
               </label>
               <input
                 id="cust-email"
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (!rechnungsEmail) setRechnungsEmail(e.target.value);
+                }}
                 className={INPUT_CLASS}
               />
             </div>
@@ -226,7 +562,51 @@ export function CustomerModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Tenant / PocketBase / Docker mapping */}
+        <div className="pt-2 border-t border-[#EDF0F5] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="cust-slug" className={LABEL_CLASS}>
+              Tenant Slug
+            </label>
+            <input
+              id="cust-slug"
+              maxLength={40}
+              value={tenantSlug}
+              onChange={(e) => handleSlugChange(e.target.value)}
+              placeholder="z. B. zuzul"
+              className={`${INPUT_CLASS} font-mono`}
+            />
+          </div>
+          <div>
+            <label htmlFor="cust-pb" className={LABEL_CLASS}>
+              PB URL
+            </label>
+            <input
+              id="cust-pb"
+              type="url"
+              value={pbUrl}
+              onChange={(e) => setPbUrl(e.target.value)}
+              placeholder="https://pb-zuzul.bructa.de"
+              className={`${INPUT_CLASS} font-mono text-xs`}
+            />
+          </div>
+          <div>
+            <label htmlFor="cust-docker" className={LABEL_CLASS}>
+              Docker Container Name
+            </label>
+            <input
+              id="cust-docker"
+              maxLength={80}
+              value={dockerContainer}
+              onChange={(e) => setDockerContainer(e.target.value)}
+              placeholder="pb-zuzul"
+              className={`${INPUT_CLASS} font-mono`}
+            />
+          </div>
+        </div>
+
+        {/* Tarif, Status, Dates */}
+        <div className="pt-2 border-t border-[#EDF0F5] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label htmlFor="cust-plan" className={LABEL_CLASS}>
               Tarif
@@ -241,14 +621,14 @@ export function CustomerModal({
               }}
               className={SELECT_CLASS}
             >
-              <option value="STARTER">STARTER (39 €)</option>
-              <option value="KOMPLETT">KOMPLETT (99 €)</option>
-              <option value="PRO">PRO (149 €)</option>
+              <option value="STANDALONE">STANDALONE ({PLAN_CATALOG.STANDALONE.price} €)</option>
+              <option value="COMPLETE">COMPLETE ({PLAN_CATALOG.COMPLETE.price} €)</option>
+              <option value="TEAM">TEAM ({PLAN_CATALOG.TEAM.price} €)</option>
             </select>
           </div>
           <div>
             <label htmlFor="cust-price" className={LABEL_CLASS}>
-              Preis / Monat (€)
+              Monatspreis (€)
             </label>
             <input
               id="cust-price"
@@ -266,27 +646,157 @@ export function CustomerModal({
             </label>
             <select
               id="cust-status"
-              value={accountStatus}
-              onChange={(e) => setAccountStatus(e.target.value as AccountStatus)}
+              value={customerStatus}
+              onChange={(e) => setCustomerStatus(e.target.value as CustomerStatus)}
               className={SELECT_CLASS}
             >
-              <option value="active">Aktiv</option>
-              <option value="paused">Pausiert</option>
+              <option value="Aktiv">Aktiv</option>
+              <option value="Testphase">Testphase</option>
+              <option value="Überfällig">Überfällig</option>
+              <option value="Gekündigt">Gekündigt</option>
             </select>
           </div>
         </div>
 
-        <div>
-          <label htmlFor="cust-bill" className={LABEL_CLASS}>
-            Nächste Abbuchung
-          </label>
-          <input
-            id="cust-bill"
-            type="date"
-            value={nextBilling}
-            onChange={(e) => setNextBilling(e.target.value)}
-            className={`${INPUT_CLASS} font-mono tabular-nums`}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="cust-trial" className={LABEL_CLASS}>
+              Testphase endet am
+            </label>
+            <input
+              id="cust-trial"
+              type="date"
+              value={trialEndsAt}
+              onChange={(e) => setTrialEndsAt(e.target.value)}
+              className={`${INPUT_CLASS} font-mono tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="cust-start" className={LABEL_CLASS}>
+              Vertragsstart
+            </label>
+            <input
+              id="cust-start"
+              type="date"
+              value={contractStart}
+              onChange={(e) => setContractStart(e.target.value)}
+              className={`${INPUT_CLASS} font-mono tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="cust-bill" className={LABEL_CLASS}>
+              Nächste Abbuchung
+            </label>
+            <input
+              id="cust-bill"
+              type="date"
+              value={nextBilling}
+              onChange={(e) => setNextBilling(e.target.value)}
+              className={`${INPUT_CLASS} font-mono tabular-nums`}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="cust-pay-method" className={LABEL_CLASS}>
+              Zahlungsmethode
+            </label>
+            <select
+              id="cust-pay-method"
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as PaymentMethodType)}
+              className={SELECT_CLASS}
+            >
+              <option value="SEPA">SEPA</option>
+              <option value="Überweisung">Überweisung</option>
+              <option value="Kreditkarte">Kreditkarte</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cust-pay-status" className={LABEL_CLASS}>
+              Zahlungsstatus
+            </label>
+            <select
+              id="cust-pay-status"
+              value={paymentStatus}
+              onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
+              className={SELECT_CLASS}
+            >
+              <option value="Bezahlt">Bezahlt</option>
+              <option value="Offen">Offen</option>
+              <option value="Fehlgeschlagen">Fehlgeschlagen</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[#EDF0F5] dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="sm:col-span-2">
+            <label htmlFor="cust-strasse" className={LABEL_CLASS}>
+              Straße + Hausnummer
+            </label>
+            <input
+              id="cust-strasse"
+              maxLength={160}
+              value={strasse}
+              onChange={(e) => setStrasse(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="cust-plz" className={LABEL_CLASS}>
+                PLZ
+              </label>
+              <input
+                id="cust-plz"
+                maxLength={20}
+                value={plz}
+                onChange={(e) => setPlz(e.target.value)}
+                className={`${INPUT_CLASS} font-mono`}
+              />
+            </div>
+            <div>
+              <label htmlFor="cust-ort" className={LABEL_CLASS}>
+                Ort
+              </label>
+              <input
+                id="cust-ort"
+                maxLength={100}
+                value={ort}
+                onChange={(e) => setOrt(e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="cust-rec-email" className={LABEL_CLASS}>
+              Rechnungs-E-Mail
+            </label>
+            <input
+              id="cust-rec-email"
+              type="email"
+              value={rechnungsEmail}
+              onChange={(e) => setRechnungsEmail(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor="cust-ust" className={LABEL_CLASS}>
+              USt-ID / Steuernummer
+            </label>
+            <input
+              id="cust-ust"
+              maxLength={40}
+              value={ustId}
+              onChange={(e) => setUstId(e.target.value)}
+              placeholder="DE..."
+              className={`${INPUT_CLASS} font-mono`}
+            />
+          </div>
         </div>
 
         <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
@@ -321,13 +831,22 @@ export function CustomerModal({
 interface OrderModalProps {
   open: boolean;
   order: OrderRecord | null;
+  defaultCustomerId?: string;
   customers: PortalUser[];
   onClose: () => void;
   onSaved: () => void;
   onNotify: NotifyFn;
 }
 
-export function OrderModal({open, order, customers, onClose, onSaved, onNotify}: OrderModalProps) {
+export function OrderModal({
+  open,
+  order,
+  defaultCustomerId,
+  customers,
+  onClose,
+  onSaved,
+  onNotify,
+}: OrderModalProps) {
   const isEdit = Boolean(order);
   const [customerId, setCustomerId] = useState('');
   const [title, setTitle] = useState('');
@@ -357,9 +876,9 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
       setNotes(order.notes || '');
       setPhotos(null);
     } else {
-      setCustomerId(customers[0]?.id || '');
+      setCustomerId(defaultCustomerId || customers[0]?.id || '');
       setTitle('');
-      setServiceType('Hausmeister Pro');
+      setServiceType('PocketBase Setup');
       setPropertyName('');
       setStatus('planned');
       setProgress(0);
@@ -369,7 +888,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
       setNotes('');
       setPhotos(null);
     }
-  }, [open, order, customers]);
+  }, [open, order, customers, defaultCustomerId]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -469,7 +988,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
             maxLength={180}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="z. B. Winterdienst - Objekt A"
+            placeholder="z. B. Tenant Docker & PocketBase Setup"
             className={INPUT_CLASS}
           />
         </div>
@@ -484,7 +1003,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
               maxLength={80}
               value={serviceType}
               onChange={(e) => setServiceType(e.target.value)}
-              placeholder="z. B. Hausmeister Pro, BauStimme"
+              placeholder="z. B. Automation, BauStimme"
               className={INPUT_CLASS}
             />
           </div>
@@ -535,7 +1054,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
               step="5"
               value={status === 'completed' ? 100 : progress}
               onChange={(e) => setProgress(Number(e.target.value))}
-              className="w-full mt-2.5 accent-[#FF6B00]"
+              className="w-full mt-2.5 accent-[#1D4ED8]"
             />
           </div>
           <div>
@@ -626,6 +1145,7 @@ export function OrderModal({open, order, customers, onClose, onSaved, onNotify}:
 interface InvoiceModalProps {
   open: boolean;
   invoice: InvoiceRecord | null;
+  defaultCustomerId?: string;
   customers: PortalUser[];
   onClose: () => void;
   onSaved: () => void;
@@ -635,6 +1155,7 @@ interface InvoiceModalProps {
 export function InvoiceModal({
   open,
   invoice,
+  defaultCustomerId,
   customers,
   onClose,
   onSaved,
@@ -645,6 +1166,8 @@ export function InvoiceModal({
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
+  const [amountGross, setAmountGross] = useState('');
+  const [rechnungsEmail, setRechnungsEmail] = useState('');
   const [status, setStatus] = useState<InvoiceStatus>('open');
   const [issuedAt, setIssuedAt] = useState('');
   const [dueAt, setDueAt] = useState('');
@@ -659,6 +1182,14 @@ export function InvoiceModal({
       setInvoiceNumber(invoice.invoice_number);
       setDescription(invoice.description || '');
       setAmount(String(invoice.amount ?? ''));
+      setAmountGross(
+        String(
+          invoice.amount_gross ??
+            (invoice.amount ? Number((invoice.amount * 1.19).toFixed(2)) : ''),
+        ),
+      );
+      const cust = customers.find((c) => c.id === invoice.customer);
+      setRechnungsEmail(invoice.rechnungs_email || cust?.rechnungs_email || cust?.email || '');
       setStatus(invoice.status);
       setIssuedAt(toInputDate(invoice.issued_at));
       setDueAt(toInputDate(invoice.due_at));
@@ -667,17 +1198,21 @@ export function InvoiceModal({
     } else {
       const today = new Date();
       const due = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
-      setCustomerId(customers[0]?.id || '');
+      const initialCustId = defaultCustomerId || customers[0]?.id || '';
+      const cust = customers.find((c) => c.id === initialCustId);
+      setCustomerId(initialCustId);
       setInvoiceNumber(`RE-${today.getFullYear()}-${String(Math.floor(100 + Math.random() * 900))}`);
       setDescription('');
       setAmount('');
+      setAmountGross('');
+      setRechnungsEmail(cust?.rechnungs_email || cust?.email || '');
       setStatus('open');
       setIssuedAt(today.toISOString().slice(0, 10));
       setDueAt(due.toISOString().slice(0, 10));
       setPaymentUrl('');
       setPdfFile(null);
     }
-  }, [open, invoice, customers]);
+  }, [open, invoice, customers, defaultCustomerId]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -693,8 +1228,12 @@ export function InvoiceModal({
       return;
     }
 
-    const paidAt =
-      status === 'paid' ? invoice?.paid_at || new Date().toISOString() : '';
+    const netVal = Math.max(0, Number(amount) || 0);
+    const grossVal =
+      amountGross.trim() !== ''
+        ? Math.max(0, Number(amountGross) || netVal)
+        : Number((netVal * 1.19).toFixed(2));
+    const paidAt = status === 'paid' ? invoice?.paid_at || new Date().toISOString() : '';
 
     setBusy(true);
     try {
@@ -708,7 +1247,9 @@ export function InvoiceModal({
         fd.append('customer', customerId);
         fd.append('invoice_number', invoiceNumber.trim().slice(0, 60));
         fd.append('description', description.trim().slice(0, 240));
-        fd.append('amount', String(Math.max(0, Number(amount) || 0)));
+        fd.append('amount', String(netVal));
+        fd.append('amount_gross', String(grossVal));
+        fd.append('rechnungs_email', rechnungsEmail.trim().toLowerCase());
         fd.append('status', status);
         fd.append('issued_at', issuedAt ? new Date(issuedAt).toISOString() : '');
         fd.append('due_at', dueAt ? new Date(dueAt).toISOString() : '');
@@ -722,7 +1263,9 @@ export function InvoiceModal({
           customer: customerId,
           invoice_number: invoiceNumber.trim().slice(0, 60),
           description: description.trim().slice(0, 240),
-          amount: Math.max(0, Number(amount) || 0),
+          amount: netVal,
+          amount_gross: grossVal,
+          rechnungs_email: rechnungsEmail.trim().toLowerCase(),
           status,
           issued_at: issuedAt ? new Date(issuedAt).toISOString() : '',
           due_at: dueAt ? new Date(dueAt).toISOString() : '',
@@ -757,7 +1300,12 @@ export function InvoiceModal({
             id="inv-cust"
             required
             value={customerId}
-            onChange={(e) => setCustomerId(e.target.value)}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCustomerId(id);
+              const c = customers.find((item) => item.id === id);
+              if (c) setRechnungsEmail(c.rechnungs_email || c.email);
+            }}
             className={SELECT_CLASS}
           >
             <option value="">Kunde wählen...</option>
@@ -769,7 +1317,7 @@ export function InvoiceModal({
           </select>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label htmlFor="inv-nr" className={LABEL_CLASS}>
               Rechnungsnummer *
@@ -785,7 +1333,7 @@ export function InvoiceModal({
           </div>
           <div>
             <label htmlFor="inv-amount" className={LABEL_CLASS}>
-              Betrag (€) *
+              Netto (€) *
             </label>
             <input
               id="inv-amount"
@@ -794,24 +1342,59 @@ export function InvoiceModal({
               step="0.01"
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setAmount(v);
+                const num = Number(v);
+                if (v && Number.isFinite(num)) {
+                  setAmountGross(String(Number((num * 1.19).toFixed(2))));
+                }
+              }}
+              className={`${INPUT_CLASS} font-mono tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="inv-gross" className={LABEL_CLASS}>
+              Inkl. MwSt. (€)
+            </label>
+            <input
+              id="inv-gross"
+              type="number"
+              min="0"
+              step="0.01"
+              value={amountGross}
+              onChange={(e) => setAmountGross(e.target.value)}
               className={`${INPUT_CLASS} font-mono tabular-nums`}
             />
           </div>
         </div>
 
-        <div>
-          <label htmlFor="inv-desc" className={LABEL_CLASS}>
-            Beschreibung
-          </label>
-          <input
-            id="inv-desc"
-            maxLength={240}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="z. B. Winterdienst Dezember"
-            className={INPUT_CLASS}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="inv-desc" className={LABEL_CLASS}>
+              Beschreibung
+            </label>
+            <input
+              id="inv-desc"
+              maxLength={240}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="z. B. Monatsabo COMPLETE"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor="inv-rec-mail" className={LABEL_CLASS}>
+              Rechnungs-E-Mail
+            </label>
+            <input
+              id="inv-rec-mail"
+              type="email"
+              value={rechnungsEmail}
+              onChange={(e) => setRechnungsEmail(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -827,6 +1410,7 @@ export function InvoiceModal({
             >
               <option value="open">Offen</option>
               <option value="overdue">Überfällig</option>
+              <option value="failed">Fehlgeschlagen</option>
               <option value="paid">Bezahlt</option>
             </select>
           </div>
@@ -959,7 +1543,7 @@ export function ExpenseModal({open, onClose, onSaved, onNotify}: ExpenseModalPro
             maxLength={180}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="z. B. Streugut Lieferung"
+            placeholder="z. B. Hetzner Server Cluster"
             className={INPUT_CLASS}
           />
         </div>

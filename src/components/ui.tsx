@@ -8,6 +8,7 @@ import {
   Clock,
   Crown,
   Download,
+  ExternalLink,
   Headphones,
   LogOut,
   Menu,
@@ -19,8 +20,10 @@ import {
 import {
   PLAN_CATALOG,
   type AccountStatus,
+  type CustomerStatus,
   type InvoiceStatus,
   type OrderStatus,
+  type PaymentStatus,
   type PlanName,
   type ThemeMode,
   type ToastMessage,
@@ -29,6 +32,7 @@ import {
   getAvatarColor,
   getInitials,
   getProtectedFileUrl,
+  normalizePlan,
 } from '../lib/pocketbase';
 import {BrandMark} from './BrandMark';
 
@@ -45,7 +49,7 @@ export function ThemeToggle({
     <div
       role="group"
       aria-label="Darstellung wechseln"
-      className="inline-flex items-center p-0.5 rounded-lg bg-[#F1F5F9] dark:bg-[#0D2545] border border-[#E2E8F0] dark:border-slate-700/70 shrink-0"
+      className="inline-flex items-center p-0.5 rounded-lg bg-[#F1F5F9] dark:bg-[#162033] border border-[#E2E8F0] dark:border-slate-700/70 shrink-0"
     >
       <button
         type="button"
@@ -68,7 +72,7 @@ export function ThemeToggle({
         title="Dunkler Modus"
         className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
           theme === 'dark'
-            ? 'bg-[#051B38] text-white shadow-xs'
+            ? 'bg-[#0B1220] text-white shadow-xs'
             : 'text-[#64748B] dark:text-slate-400 hover:text-[#0A1F44] dark:hover:text-white'
         }`}
       >
@@ -103,17 +107,17 @@ export function InitialsAvatar({
   );
 }
 
-export function TariffBadge({plan, price}: {plan?: PlanName; price?: number}) {
-  const resolvedPlan: PlanName = plan || 'STARTER';
+export function TariffBadge({plan, price}: {plan?: string; price?: number}) {
+  const resolvedPlan: PlanName = normalizePlan(plan);
   const resolvedPrice =
     typeof price === 'number' && price > 0 ? price : PLAN_CATALOG[resolvedPlan].price;
 
-  if (resolvedPlan === 'KOMPLETT') {
+  if (resolvedPlan === 'COMPLETE') {
     return (
-      <span className="inline-flex flex-col items-center justify-center rounded-md bg-[#0A1F44] dark:bg-[#12315E] border border-[#0A1F44] dark:border-slate-600/60 px-3 py-1 min-w-[104px] leading-tight whitespace-nowrap">
+      <span className="inline-flex flex-col items-center justify-center rounded-md bg-[#0B1220] dark:bg-[#16233B] border border-[#0B1220] dark:border-slate-600/60 px-3 py-1 min-w-[108px] leading-tight whitespace-nowrap">
         <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wide text-white uppercase">
-          <Crown className="w-2.5 h-2.5 text-[#F59E0B] fill-[#F59E0B]" />
-          KOMPLETT
+          <Crown className="w-2.5 h-2.5 text-[#60A5FA] fill-[#60A5FA]" />
+          COMPLETE
         </span>
         <span className="text-[10px] font-medium text-slate-200 tabular-nums mt-0.5">
           {resolvedPrice} € / Monat
@@ -122,12 +126,12 @@ export function TariffBadge({plan, price}: {plan?: PlanName; price?: number}) {
     );
   }
 
-  if (resolvedPlan === 'PRO') {
+  if (resolvedPlan === 'TEAM') {
     return (
-      <span className="inline-flex flex-col items-center justify-center rounded-md bg-gradient-to-r from-[#0A1F44] to-[#1D4ED8] border border-[#1D4ED8]/40 px-3 py-1 min-w-[104px] leading-tight whitespace-nowrap">
+      <span className="inline-flex flex-col items-center justify-center rounded-md bg-[#1D4ED8] border border-[#1D4ED8] px-3 py-1 min-w-[108px] leading-tight whitespace-nowrap">
         <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wide text-white uppercase">
-          <Crown className="w-2.5 h-2.5 text-[#FBBF24] fill-[#FBBF24]" />
-          PRO
+          <Crown className="w-2.5 h-2.5 text-white fill-white" />
+          TEAM
         </span>
         <span className="text-[10px] font-medium text-blue-100 tabular-nums mt-0.5">
           {resolvedPrice} € / Monat
@@ -137,13 +141,80 @@ export function TariffBadge({plan, price}: {plan?: PlanName; price?: number}) {
   }
 
   return (
-    <span className="inline-flex flex-col items-center justify-center rounded-md bg-[#E8EEF6] dark:bg-slate-800 border border-[#DCE4F0] dark:border-slate-700 px-3 py-1 min-w-[104px] leading-tight whitespace-nowrap">
+    <span className="inline-flex flex-col items-center justify-center rounded-md bg-[#E8EEF6] dark:bg-slate-800 border border-[#DCE4F0] dark:border-slate-700 px-3 py-1 min-w-[108px] leading-tight whitespace-nowrap">
       <span className="text-[10px] font-bold tracking-wide text-[#1E3A5F] dark:text-slate-100 uppercase">
-        STARTER
+        STANDALONE
       </span>
       <span className="text-[10px] font-medium text-[#475569] dark:text-slate-300 tabular-nums mt-0.5">
         {resolvedPrice} € / Monat
       </span>
+    </span>
+  );
+}
+
+export function CustomerStatusLabel({
+  customerStatus,
+  accountStatus,
+}: {
+  customerStatus?: CustomerStatus;
+  accountStatus?: AccountStatus;
+}) {
+  const status: CustomerStatus =
+    customerStatus || (accountStatus === 'paused' ? 'Gekündigt' : 'Aktiv');
+
+  if (status === 'Testphase') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+        <Clock className="w-3.5 h-3.5" />
+        Testphase
+      </span>
+    );
+  }
+  if (status === 'Überfällig') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEE2E2] dark:bg-rose-500/15 text-[#B91C1C] dark:text-rose-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+        <AlertCircle className="w-3.5 h-3.5" />
+        Überfällig
+      </span>
+    );
+  }
+  if (status === 'Gekündigt') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EEF2F6] dark:bg-slate-800 text-[#475569] dark:text-slate-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#94A3B8]" aria-hidden="true" />
+        Gekündigt
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+      <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] dark:bg-emerald-400" aria-hidden="true" />
+      Aktiv
+    </span>
+  );
+}
+
+export function PaymentStatusLabel({status}: {status?: PaymentStatus}) {
+  if (status === 'Fehlgeschlagen') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#FEE2E2] dark:bg-rose-500/15 text-[#B91C1C] dark:text-rose-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+        <AlertCircle className="w-3.5 h-3.5" />
+        Fehlgeschlagen
+      </span>
+    );
+  }
+  if (status === 'Offen') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] dark:bg-amber-500/15 text-[#B45309] dark:text-amber-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+        <Clock className="w-3.5 h-3.5" />
+        Offen
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+      <Check className="w-3.5 h-3.5" />
+      Bezahlt
     </span>
   );
 }
@@ -178,6 +249,13 @@ export function InvoiceStatusLabel({
         <span className="inline-flex items-center gap-1 rounded-md bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
           <Check className="w-3.5 h-3.5" />
           Bezahlt
+        </span>
+      );
+    case 'failed':
+      return (
+        <span className="inline-flex items-center gap-1 rounded-md bg-[#FEE2E2] dark:bg-rose-500/15 text-[#B91C1C] dark:text-rose-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+          <AlertCircle className="w-3.5 h-3.5" />
+          Fehlgeschlagen
         </span>
       );
     case 'overdue':
@@ -224,21 +302,22 @@ export function OrderStatusLabel({status}: {status: OrderStatus}) {
     case 'planned':
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#DBEAFE] dark:bg-sky-500/15 text-[#1D4ED8] dark:text-sky-300 px-2.5 py-1 text-xs font-medium whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] dark:bg-sky-400" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]" aria-hidden="true" />
           Geplant
         </span>
       );
   }
 }
 
-export type KpiTone = 'navy' | 'orange' | 'blue' | 'peach';
+export type KpiTone = 'navy' | 'blue' | 'blueSoft' | 'emerald' | 'danger';
 
 const KPI_ICON_TONES: Record<KpiTone, string> = {
-  navy: 'bg-[#0C254A] dark:bg-[#163664] text-white',
-  orange: 'bg-[#FF6B00] text-white',
-  blue: 'bg-[#2563EB] text-white',
-  peach: 'bg-[#FFEAD7] dark:bg-[#FF6B00]/18 text-[#FF6B00] dark:text-[#FF8A33]',
+  navy: 'bg-[#0B1220] dark:bg-[#1E293B] text-white',
+  blue: 'bg-[#1D4ED8] text-white',
+  blueSoft: 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA]',
+  emerald: 'bg-[#DCFCE7] dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300',
+  danger: 'bg-[#FEE2E2] dark:bg-rose-500/15 text-[#DC2626] dark:text-rose-300',
 };
 
 interface KpiCardProps {
@@ -264,13 +343,13 @@ export function KpiCard({
     deltaTone === 'positive'
       ? 'text-[#16A34A] dark:text-emerald-400'
       : deltaTone === 'warning'
-        ? 'text-[#EA580C] dark:text-[#FF8A33]'
+        ? 'text-[#1D4ED8] dark:text-[#60A5FA]'
         : deltaTone === 'danger'
           ? 'text-[#DC2626] dark:text-rose-400'
           : 'text-[#64748B] dark:text-slate-400';
 
   return (
-    <div className="rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-800/90 p-5 shadow-[0_1px_2px_rgba(10,31,68,0.04)] flex items-start gap-4 min-w-0">
+    <div className="rounded-xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-800/90 p-5 shadow-[0_1px_2px_rgba(10,31,68,0.04)] flex items-start gap-4 min-w-0">
       <div
         className={`w-12 h-12 rounded-[14px] flex items-center justify-center shrink-0 ${KPI_ICON_TONES[tone]}`}
       >
@@ -305,7 +384,7 @@ export function ProgressBar({value, className = 'w-28'}: {value: number; classNa
           className={`h-full rounded-full transition-transform duration-200 origin-left ${
             clamped === 100
               ? 'bg-[#16A34A] dark:bg-emerald-400'
-              : 'bg-gradient-to-r from-[#FF6B00] to-[#2563EB]'
+              : 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]'
           }`}
           style={{transform: `scaleX(${clamped / 100})`}}
         />
@@ -347,7 +426,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#041226]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B16]/70 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -356,7 +435,7 @@ export function Modal({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-700/70 shadow-2xl`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-700/70 shadow-2xl`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#E5E9F0] dark:border-slate-800 shrink-0">
           <div className="min-w-0">
@@ -442,7 +521,7 @@ export function ToastStack({
             ? 'bg-[#FEF2F2] dark:bg-[#2A1219] border-[#FECACA] dark:border-rose-500/40 text-[#991B1B] dark:text-rose-100'
             : toast.tone === 'success'
               ? 'bg-[#ECFDF5] dark:bg-[#082B2B] border-[#A7F3D0] dark:border-emerald-500/40 text-[#065F46] dark:text-emerald-50'
-              : 'bg-white dark:bg-[#0D2747] border-[#DCE2EC] dark:border-slate-600/60 text-[#0F172A] dark:text-slate-100';
+              : 'bg-white dark:bg-[#0B1220] border-[#DCE2EC] dark:border-slate-700 text-[#0F172A] dark:text-slate-100';
         return (
           <div
             key={toast.id}
@@ -509,7 +588,7 @@ export function ProtectedDownloadButton({
 
   const classes =
     variant === 'primary'
-      ? 'bg-[#FF6B00] hover:bg-[#E65F00] text-white border border-transparent'
+      ? 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-transparent'
       : 'bg-white dark:bg-slate-800/80 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#1E293B] dark:text-slate-100 border border-[#DCE2EC] dark:border-slate-700';
 
   return (
@@ -525,11 +604,20 @@ export function ProtectedDownloadButton({
   );
 }
 
+export interface NavSubItem {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+}
+
 export interface NavItem {
   id: string;
   label: string;
   icon: ReactNode;
   count?: number;
+  children?: NavSubItem[];
+  href?: string;
+  action?: 'logout';
 }
 
 interface WorkspaceShellProps {
@@ -579,8 +667,21 @@ export function WorkspaceShell({
 }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const nextExpanded: Record<string, boolean> = {};
+    for (const item of navItems) {
+      if (item.children?.some((child) => child.id === activeId)) {
+        nextExpanded[item.id] = true;
+      }
+    }
+    if (Object.keys(nextExpanded).length > 0) {
+      setExpandedGroups((prev) => ({...prev, ...nextExpanded}));
+    }
+  }, [activeId, navItems]);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -608,20 +709,7 @@ export function WorkspaceShell({
   }, [profileMenuOpen]);
 
   const sidebarContent = (
-    <div className="relative flex flex-col h-full bg-gradient-to-b from-[#062042] via-[#051B38] to-[#031328] dark:from-[#031226] dark:via-[#020E1E] dark:to-[#020A16] overflow-hidden">
-      {/* Subtle geometric line accent matching reference sidebar */}
-      <svg
-        viewBox="0 0 260 600"
-        fill="none"
-        className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-auto opacity-[0.07]"
-        aria-hidden="true"
-      >
-        <path d="M-20 420L120 310L280 410" stroke="#60A5FA" strokeWidth="1" />
-        <path d="M-10 520L110 430L270 540" stroke="#60A5FA" strokeWidth="1" />
-        <path d="M120 310L110 430L180 590" stroke="#60A5FA" strokeWidth="1" />
-        <path d="M40 370L180 390L240 520" stroke="#93C5FD" strokeWidth="0.8" />
-      </svg>
-
+    <div className="relative flex flex-col h-full bg-[#0B1220] overflow-hidden">
       <div className="relative z-10 px-5 pt-5 pb-3 flex items-start justify-between gap-2 shrink-0">
         <BrandMark subtitle={brandSubtitle} tone="onDark" size="md" />
         <button
@@ -639,6 +727,97 @@ export function WorkspaceShell({
         aria-label="Hauptnavigation"
       >
         {navItems.map((item) => {
+          if (item.href) {
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border border-transparent text-[13.5px] font-medium text-[#CBD5E1] hover:text-white hover:bg-[#1D4ED8]/15 transition-colors whitespace-nowrap"
+              >
+                <span className="shrink-0 text-[#8FA3BF]">{item.icon}</span>
+                <span className="truncate">{item.label}</span>
+                <ExternalLink className="w-3.5 h-3.5 ml-auto text-[#64748B] shrink-0" />
+              </a>
+            );
+          }
+
+          if (item.action === 'logout') {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onLogout();
+                }}
+                className="relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border border-transparent text-[13.5px] font-medium text-[#CBD5E1] hover:text-white hover:bg-[#1D4ED8]/15 transition-colors whitespace-nowrap"
+              >
+                <span className="shrink-0 text-[#8FA3BF]">{item.icon}</span>
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          }
+
+          if (item.children && item.children.length > 0) {
+            const hasActiveChild = item.children.some((c) => c.id === activeId);
+            const isOpen = Boolean(expandedGroups[item.id]) || hasActiveChild;
+            return (
+              <div key={item.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedGroups((prev) => ({...prev, [item.id]: !isOpen}))
+                  }
+                  aria-expanded={isOpen}
+                  className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+                    hasActiveChild
+                      ? 'bg-[#1D4ED8]/20 text-white border-[#1D4ED8]/40'
+                      : 'border-transparent text-[#CBD5E1] hover:text-white hover:bg-[#1D4ED8]/15'
+                  }`}
+                >
+                  <span className={`shrink-0 ${hasActiveChild ? 'text-[#60A5FA]' : 'text-[#8FA3BF]'}`}>
+                    {item.icon}
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 ml-auto text-[#8FA3BF] transition-transform shrink-0 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <div className="pl-7 space-y-1">
+                    {item.children.map((sub) => {
+                      const subActive = sub.id === activeId;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            onSelect(sub.id);
+                            setMobileOpen(false);
+                          }}
+                          aria-current={subActive ? 'page' : undefined}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] font-medium transition-colors whitespace-nowrap ${
+                            subActive
+                              ? 'bg-[#1D4ED8] text-white shadow-xs'
+                              : 'text-[#94A3B8] hover:text-white hover:bg-[#1D4ED8]/15'
+                          }`}
+                        >
+                          {sub.icon && <span className="shrink-0">{sub.icon}</span>}
+                          <span className="truncate">{sub.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           const active = item.id === activeId;
           return (
             <button
@@ -651,22 +830,20 @@ export function WorkspaceShell({
               aria-current={active ? 'page' : undefined}
               className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg border text-[13.5px] font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-[#FF6B00]/15 text-[#FF8A2B] border-[#FF6B00]/30'
-                  : 'border-transparent text-[#CBD5E1] hover:text-white hover:bg-white/6'
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                  : 'border-transparent text-[#CBD5E1] hover:text-white hover:bg-[#1D4ED8]/15'
               }`}
             >
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#FF6B00]"
-                />
-              )}
-              <span className={`shrink-0 ${active ? 'text-[#FF8A2B]' : 'text-[#8FA3BF]'}`}>
+              <span className={`shrink-0 ${active ? 'text-white' : 'text-[#8FA3BF]'}`}>
                 {item.icon}
               </span>
               <span className="truncate">{item.label}</span>
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="ml-auto bg-[#FF6B00] text-white text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full leading-none shrink-0">
+                <span
+                  className={`ml-auto text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full leading-none shrink-0 ${
+                    active ? 'bg-white/20 text-white' : 'bg-[#1D4ED8] text-white'
+                  }`}
+                >
                   {item.count}
                 </span>
               )}
@@ -683,27 +860,27 @@ export function WorkspaceShell({
               onOpenSupport();
               setMobileOpen(false);
             }}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#0C2548]/90 hover:bg-[#102F5A] border border-white/8 text-left transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#111A2E] hover:bg-[#16233B] border border-white/8 text-left transition-colors"
           >
-            <Headphones className="w-4 h-4 text-[#FF6B00] shrink-0" />
+            <Headphones className="w-4 h-4 text-[#1D4ED8] shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">Hilfe & Support</p>
-              <p className="text-[11px] text-[#8FA3BF] truncate">Antwort innerhalb von 24h</p>
+              <p className="text-[11px] text-[#94A3B8] truncate">Antwort innerhalb von 24h</p>
             </div>
-            <ChevronRight className="w-3.5 h-3.5 text-[#8FA3BF] shrink-0" />
+            <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
           </button>
         )}
 
-        <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#0C2548]/90 border border-white/8">
+        <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#111A2E] border border-white/8">
           <InitialsAvatar
             name={accountTitle}
             seed={accountSeed}
-            colorClass="bg-[#FF6B00]"
+            colorClass="bg-[#1D4ED8]"
             size="sm"
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-white truncate">{accountTitle}</p>
-            <p className="text-[11px] text-[#8FA3BF] truncate">{accountRole}</p>
+            <p className="text-[11px] text-[#94A3B8] truncate">{accountRole}</p>
           </div>
           <button
             type="button"
@@ -716,35 +893,35 @@ export function WorkspaceShell({
           </button>
         </div>
 
-        <p className="px-2 pt-1 text-[10.5px] text-[#6E84A3]">© 2026 BRUCTA.DE</p>
+        <p className="px-2 pt-1 text-[10.5px] text-[#64748B]">© 2026 BRUCTA.DE</p>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#051224] text-[#0F172A] dark:text-slate-100 flex">
+    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#111827] text-[#0F172A] dark:text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[238px] fixed inset-y-0 left-0 border-r border-[#0B284E] dark:border-slate-800/80 z-30">
+      <aside className="hidden lg:block w-[244px] fixed inset-y-0 left-0 border-r border-slate-800/80 z-30">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 lg:hidden bg-[#041226]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-40 lg:hidden bg-[#040B16]/70 backdrop-blur-xs"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <aside className="w-[252px] h-full border-r border-[#0B284E] dark:border-slate-800/80">
+          <aside className="w-[252px] h-full border-r border-slate-800/80">
             {sidebarContent}
           </aside>
         </div>
       )}
 
       {/* Main Column */}
-      <div className="flex-1 lg:pl-[238px] min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 h-16 bg-white/95 dark:bg-[#07182E]/95 backdrop-blur-md border-b border-[#E5E9F0] dark:border-slate-800/80 px-4 sm:px-6 lg:px-7 flex items-center justify-between gap-4 shrink-0">
+      <div className="flex-1 lg:pl-[244px] min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 h-16 bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur-md border-b border-[#E5E9F0] dark:border-slate-800 px-4 sm:px-6 lg:px-7 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -777,7 +954,7 @@ export function WorkspaceShell({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#0B203B] border border-[#E5E9F0] dark:border-slate-700/70 pl-9 pr-12 py-2 text-xs text-[#0F172A] dark:text-slate-100 placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#0D2545] focus:border-[#FF6B00] focus:outline-none transition-colors"
+                className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#E5E9F0] dark:border-slate-700/80 pl-9 pr-12 py-2 text-xs text-[#0F172A] dark:text-slate-100 placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#162033] focus:border-[#1D4ED8] focus:outline-none transition-colors"
               />
               <kbd className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded px-1.5 py-0.5">
                 ⌘K
@@ -800,7 +977,7 @@ export function WorkspaceShell({
                 {unreadNotifications > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FF6B00] ring-2 ring-white dark:ring-[#07182E]"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#1D4ED8] ring-2 ring-white dark:ring-[#0B1220]"
                   />
                 )}
               </button>
@@ -827,7 +1004,7 @@ export function WorkspaceShell({
               {profileMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-700 shadow-lg py-1.5 z-40"
+                  className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-700 shadow-lg py-1.5 z-40"
                 >
                   <div className="px-3.5 py-2 border-b border-[#EDF0F5] dark:border-slate-800">
                     <p className="text-xs font-semibold text-[#0A1F44] dark:text-white truncate">
@@ -864,25 +1041,25 @@ export function WorkspaceShell({
 }
 
 export const CARD_CLASS =
-  'rounded-xl bg-white dark:bg-[#0A203C] border border-[#E5E9F0] dark:border-slate-800/90 shadow-[0_1px_2px_rgba(10,31,68,0.04)]';
+  'rounded-xl bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-800/90 shadow-[0_1px_2px_rgba(10,31,68,0.04)]';
 
 export const INPUT_CLASS =
-  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none transition-colors';
+  'w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 px-3.5 py-2.5 text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none transition-colors';
 
 export const SELECT_CLASS =
-  'w-full rounded-lg bg-white dark:bg-[#061325] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:border-[#FF6B00] focus:outline-none transition-colors';
+  'w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2.5 text-sm text-[#0F172A] dark:text-white focus:border-[#1D4ED8] focus:outline-none transition-colors';
 
 export const LABEL_CLASS =
   'block text-xs font-semibold text-[#334155] dark:text-slate-300 mb-1.5';
 
 export const PRIMARY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#E65F00] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 shadow-xs';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 shadow-xs';
 
 export const NAVY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A1F44] hover:bg-[#102E63] dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0B1220] hover:bg-[#16233B] dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50';
 
 export const SECONDARY_BTN_CLASS =
-  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#0B203B] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 border border-[#DCE2EC] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#162033] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 border border-[#DCE2EC] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 disabled:opacity-50';
 
 export const ICON_BTN_CLASS =
   'w-8 h-8 rounded-lg inline-flex items-center justify-center bg-[#F1F5F9] dark:bg-slate-800/80 hover:bg-[#E2E8F0] dark:hover:bg-slate-700 text-[#1E293B] dark:text-slate-200 transition-colors shrink-0';

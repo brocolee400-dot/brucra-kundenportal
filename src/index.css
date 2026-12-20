@@ -6,16 +6,16 @@
   --font-sans: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-bructa-navy: #051b38;
-  --color-bructa-navy-deep: #04152d;
-  --color-bructa-navy-dark: #0a1f44;
-  --color-bructa-navy-active: #122d52;
-  --color-bructa-navy-card: #0c2548;
-  --color-bructa-orange: #ff6b00;
-  --color-bructa-orange-hover: #e65f00;
-  --color-bructa-blue: #2563eb;
+  --color-bructa-sidebar: #0b1220;
+  --color-bructa-navy: #0b1220;
+  --color-bructa-navy-deep: #070d18;
+  --color-bructa-navy-dark: #0f172a;
+  --color-bructa-navy-active: #16233b;
+  --color-bructa-blue: #1d4ed8;
+  --color-bructa-blue-hover: #1e40af;
   --color-bructa-teal: #00c2a8;
   --color-bructa-canvas: #f4f6f9;
+  --color-bructa-canvas-dark: #111827;
   --color-bructa-border: #e5e9f0;
 }
 
@@ -29,8 +29,8 @@
 
   html.dark {
     color-scheme: dark;
-    background-color: #051224;
-    color: #f1f5f9;
+    background-color: #111827;
+    color: #f8fafc;
   }
 
   body {
@@ -54,7 +54,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #ff6b00;
+    outline: 2px solid #1d4ed8;
     outline-offset: 2px;
   }
 
@@ -77,15 +77,15 @@
   }
 
   html.dark ::-webkit-scrollbar-track {
-    background: #051224;
+    background: #0b1220;
   }
 
   html.dark ::-webkit-scrollbar-thumb {
-    background: #1b385c;
+    background: #1e293b;
   }
 
   html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #284f7f;
+    background: #334155;
   }
 }
 
