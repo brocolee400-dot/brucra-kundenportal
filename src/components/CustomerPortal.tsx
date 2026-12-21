@@ -601,7 +601,7 @@ export function CustomerPortal({
       : payMethod === 'Überweisung' || payMethod === 'Kreditkarte';
 
   const activeChipClass =
-    'bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA] border-[#1D4ED8]/35';
+    'bg-[#FF6B00]/15 text-[#EA580C] dark:text-[#FF8A33] border-[#FF6B00]/35';
   const inactiveChipClass =
     'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800';
 
@@ -707,7 +707,7 @@ export function CustomerPortal({
             <KpiCard
               label="Offene Rechnung"
               value={formatCurrencyCompact(unpaidTotal)}
-              tone="blueSoft"
+              tone="orangeSoft"
               icon={<Clock className="w-5 h-5" />}
               subtext={
                 nextDueInvoice ? (
@@ -715,7 +715,7 @@ export function CustomerPortal({
                     className={
                       nextDueInvoice.status === 'overdue' || nextDueInvoice.status === 'failed'
                         ? 'font-semibold text-[#DC2626] dark:text-rose-400'
-                        : 'font-semibold text-[#1D4ED8] dark:text-[#60A5FA]'
+                        : 'font-semibold text-[#EA580C] dark:text-[#FF8A33]'
                     }
                   >
                     {formatRelativeDue(nextDueInvoice.due_at)}
@@ -736,7 +736,7 @@ export function CustomerPortal({
                 <button
                   type="button"
                   onClick={() => setActiveTab('orders')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                 >
                   <span>Alle ansehen</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -786,7 +786,7 @@ export function CustomerPortal({
                   <button
                     type="button"
                     onClick={() => setActiveTab('invoices')}
-                    className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                    className="text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                   >
                     Alle Rechnungen
                   </button>
@@ -828,7 +828,7 @@ export function CustomerPortal({
                   <button
                     type="button"
                     onClick={() => setActiveTab('messages')}
-                    className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                    className="text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                   >
                     Chat öffnen
                   </button>
@@ -916,7 +916,7 @@ export function CustomerPortal({
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="Auftrag oder Objekt suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -1138,7 +1138,7 @@ export function CustomerPortal({
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Dokument suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -1212,7 +1212,7 @@ export function CustomerPortal({
                       <div
                         className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                           isOwn
-                            ? 'bg-[#1D4ED8] text-white rounded-br-sm'
+                            ? 'bg-[#FF6B00] text-white rounded-br-sm'
                             : 'bg-white dark:bg-[#162033] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
                         }`}
                       >
@@ -1440,7 +1440,7 @@ export function CustomerPortal({
                       setBillingOrt(profileOrt);
                     }
                   }}
-                  className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                  className="rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                 />
                 <span>Rechnungsadresse = Firmenadresse</span>
               </label>
@@ -1612,7 +1612,7 @@ export function CustomerPortal({
                       type="checkbox"
                       checked={sepaMandatAccepted}
                       onChange={(e) => setSepaMandatAccepted(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                      className="mt-0.5 rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                     />
                     <span>
                       Ich ermächtige BRUCTA Consulting & Automatisierung, fällige Beträge mittels
@@ -1642,7 +1642,7 @@ export function CustomerPortal({
               </div>
 
               <p className="text-[11.5px] text-[#64748B] dark:text-slate-400 inline-flex items-center gap-1.5 pt-1">
-                <Lock className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                <Lock className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF8A33] shrink-0" />
                 <span>Ihre Zahlungsdaten werden DSGVO-konform in Deutschland gespeichert.</span>
               </p>
             </section>

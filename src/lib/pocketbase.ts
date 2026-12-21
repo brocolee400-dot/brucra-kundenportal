@@ -176,6 +176,10 @@ export async function authenticateWithPocketBase(
     const authData = await pb.collection('users').authWithPassword(normalizedEmail, password);
     const authModel = (authData.record ?? pb.authStore.record ?? {}) as Record<string, unknown>;
     const user = normalizeUser(authModel, 'users');
+    if (user.account_status === 'paused' || authModel.active === false) {
+      pb.authStore.clear();
+      throw new Error('ACCOUNT_DEACTIVATED');
+    }
     const role = normalizeRole(user.role);
     return {
       user,
@@ -184,6 +188,9 @@ export async function authenticateWithPocketBase(
       role,
     };
   } catch (usersErr) {
+    if (usersErr instanceof Error && usersErr.message === 'ACCOUNT_DEACTIVATED') {
+      throw new Error('Dieses Konto wurde deaktiviert. Bitte Administrator kontaktieren.');
+    }
     const status = usersErr instanceof ClientResponseError ? usersErr.status : 0;
     if (status === 0) {
       throw new Error(
@@ -382,7 +389,7 @@ export function getInitials(name?: string | null): string {
 
 const AVATAR_PALETTE = [
   'bg-[#0B1220]',
-  'bg-[#1D4ED8]',
+  'bg-[#FF6B00]',
   'bg-[#6366F1]',
   'bg-[#0D9488]',
   'bg-[#2563EB]',

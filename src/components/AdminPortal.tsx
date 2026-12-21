@@ -105,6 +105,7 @@ import {
   InvoiceModal,
   OrderModal,
 } from './AdminModals';
+import {AdminSettingsPage} from './AdminSettingsPage';
 
 interface AdminPortalProps {
   session: AuthSession;
@@ -1027,10 +1028,10 @@ export function AdminPortal({
   }, [totalPages, safePage]);
 
   const filterSelectClass =
-    'rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#1D4ED8] focus:outline-none transition-colors';
+    'rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-200 focus:border-[#FF6B00] focus:outline-none transition-colors';
 
   const activeChipClass =
-    'bg-[#1D4ED8]/15 text-[#1D4ED8] dark:text-[#60A5FA] border-[#1D4ED8]/35';
+    'bg-[#FF6B00]/15 text-[#EA580C] dark:text-[#FF8A33] border-[#FF6B00]/35';
   const inactiveChipClass =
     'border-transparent text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800';
 
@@ -1112,7 +1113,7 @@ export function AdminPortal({
             <KpiCard
               label="Neue Testphasen"
               value={trialCustomers.length}
-              tone="blueSoft"
+              tone="navy"
               icon={<Hourglass className="w-5 h-5" />}
               delta={
                 expiredTrialCustomers.length > 0
@@ -1125,7 +1126,7 @@ export function AdminPortal({
             <KpiCard
               label="Überfällige Rechnungen"
               value={overdueInvoices.length}
-              tone="danger"
+              tone="orange"
               icon={<AlertCircle className="w-5 h-5" />}
               subtext={
                 overdueInvoices.length > 0 ? (
@@ -1140,7 +1141,7 @@ export function AdminPortal({
             <KpiCard
               label="Neue Kunden diesen Monat"
               value={newCustomersThisMonth.length}
-              tone="navy"
+              tone="orangeSoft"
               icon={<UserPlus className="w-5 h-5" />}
               subtext={`Gesamt: ${customers.length} Kunden`}
             />
@@ -1163,28 +1164,28 @@ export function AdminPortal({
                     label: 'Offene Nachrichten',
                     count: totalUnreadMessages,
                     hint: 'Ungelesene Kunden-Nachrichten',
-                    icon: <Mail className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    icon: <Mail className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />,
                     target: 'messages' as AdminTab,
                   },
                   {
                     label: 'Abgelaufene Testphasen',
                     count: expiredTrialCustomers.length,
                     hint: 'Testphase beendet · Entscheidung offen',
-                    icon: <Hourglass className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    icon: <Hourglass className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />,
                     target: 'trials' as AdminTab,
                   },
                   {
                     label: 'Fällige Rechnungen',
                     count: unpaidInvoices.length,
                     hint: `${formatCurrencyCompact(totalOpenAmount)} offen / überfällig`,
-                    icon: <Receipt className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    icon: <Receipt className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />,
                     target: 'invoices' as AdminTab,
                   },
                   {
                     label: 'Offene Anfragen',
                     count: openInquiriesCount,
                     hint: 'Threads mit wartender Antwort',
-                    icon: <MessageSquare className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />,
+                    icon: <MessageSquare className="w-4 h-4 text-[#FF6B00] dark:text-[#FF8A33]" />,
                     target: 'messages' as AdminTab,
                   },
                 ].map((item) => (
@@ -1195,7 +1196,7 @@ export function AdminPortal({
                     className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-9 h-9 rounded-lg bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-lg bg-[#FFEAD7] dark:bg-[#FF6B00]/15 flex items-center justify-center shrink-0">
                         {item.icon}
                       </span>
                       <div className="min-w-0">
@@ -1210,7 +1211,7 @@ export function AdminPortal({
                     <span
                       className={`px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums shrink-0 ${
                         item.count > 0
-                          ? 'bg-[#1D4ED8] text-white'
+                          ? 'bg-[#FF6B00] text-white'
                           : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-400'
                       }`}
                     >
@@ -1229,7 +1230,7 @@ export function AdminPortal({
                 <button
                   type="button"
                   onClick={() => setActiveTab('invoices')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                 >
                   <span>Alle ansehen</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1285,7 +1286,7 @@ export function AdminPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab('orders')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
               >
                 <span>Alle ansehen</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1387,7 +1388,7 @@ export function AdminPortal({
                           onChange={(e) =>
                             setVisibleCols((prev) => ({...prev, [key]: e.target.checked}))
                           }
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                         />
                         {label}
                       </label>
@@ -1398,7 +1399,7 @@ export function AdminPortal({
                           type="checkbox"
                           checked={compactRows}
                           onChange={(e) => setCompactRows(e.target.checked)}
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                         />
                         Kompakte Zeilen
                       </label>
@@ -1439,7 +1440,7 @@ export function AdminPortal({
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-[#1D4ED8] text-white'
+                            ? 'bg-[#FF6B00] text-white'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -1461,7 +1462,7 @@ export function AdminPortal({
                     setPage(1);
                   }}
                   placeholder="Name, Firma, Slug oder KD-Nr..."
-                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
 
@@ -1534,7 +1535,7 @@ export function AdminPortal({
                 {hasActiveCustomerFilters && (
                   <span
                     aria-hidden="true"
-                    className="w-2 h-2 rounded-full bg-[#1D4ED8] -mr-0.5"
+                    className="w-2 h-2 rounded-full bg-[#FF6B00] -mr-0.5"
                   />
                 )}
               </button>
@@ -1551,7 +1552,7 @@ export function AdminPortal({
             </div>
 
             {selectedIds.length > 0 && (
-              <div className="px-4 py-2.5 bg-[#EFF6FF] dark:bg-[#162033] border-b border-[#DCE2EC] dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div className="px-4 py-2.5 bg-[#FFF7ED] dark:bg-[#162033] border-b border-[#FED7AA] dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-[#0A1F44] dark:text-white tabular-nums">
                   {selectedIds.length} ausgewählt
                 </span>
@@ -1561,7 +1562,7 @@ export function AdminPortal({
                     onClick={() =>
                       handleExportCustomers(customers.filter((c) => selectedIds.includes(c.id)))
                     }
-                    className="text-[#1D4ED8] dark:text-[#60A5FA] font-semibold hover:underline"
+                    className="text-[#EA580C] dark:text-[#FF8A33] font-semibold hover:underline"
                   >
                     Auswahl als CSV exportieren
                   </button>
@@ -1621,7 +1622,7 @@ export function AdminPortal({
                           checked={allOnPageSelected}
                           onChange={toggleSelectAllOnPage}
                           aria-label="Alle Kunden auf dieser Seite auswählen"
-                          className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                          className="rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                         />
                       </th>
                       <th className="py-3 px-3">
@@ -1658,7 +1659,7 @@ export function AdminPortal({
                           key={c.id}
                           className={`transition-colors ${
                             checked
-                              ? 'bg-[#EFF6FF]/60 dark:bg-[#1D4ED8]/15'
+                              ? 'bg-[#FFF7ED]/70 dark:bg-[#FF6B00]/15'
                               : 'hover:bg-[#F8FAFC] dark:hover:bg-[#111827]'
                           }`}
                         >
@@ -1668,7 +1669,7 @@ export function AdminPortal({
                               checked={checked}
                               onChange={() => toggleSelectOne(c.id)}
                               aria-label={`${c.name} auswählen`}
-                              className="rounded border-slate-300 dark:border-slate-600 accent-[#1D4ED8]"
+                              className="rounded border-slate-300 dark:border-slate-600 accent-[#FF6B00]"
                             />
                           </td>
                           <td className={`${rowPadY} px-3`}>
@@ -1679,7 +1680,7 @@ export function AdminPortal({
                             >
                               <InitialsAvatar name={c.company || c.name} seed={c.id} />
                               <div className="min-w-0">
-                                <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA] transition-colors truncate">
+                                <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#FF6B00] dark:group-hover:text-[#FF8A33] transition-colors truncate">
                                   {c.company || c.name}
                                 </p>
                                 <p className="text-[11.5px] text-[#64748B] dark:text-slate-400 tabular-nums truncate">
@@ -1709,7 +1710,7 @@ export function AdminPortal({
                                   href={safePb}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#1D4ED8] dark:text-[#60A5FA] hover:underline mt-0.5 truncate max-w-[200px]"
+                                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2563EB] dark:text-[#60A5FA] hover:underline mt-0.5 truncate max-w-[200px]"
                                 >
                                   <span className="truncate">{safePb.replace(/^https?:\/\//, '')}</span>
                                   <ExternalLink className="w-3 h-3 shrink-0" />
@@ -1980,7 +1981,7 @@ export function AdminPortal({
                               onClick={() => setDetailCustomer(c)}
                               className="text-left group"
                             >
-                              <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#1D4ED8] dark:group-hover:text-[#60A5FA]">
+                              <p className="font-medium text-[#0A1F44] dark:text-white group-hover:text-[#FF6B00] dark:group-hover:text-[#FF8A33]">
                                 {c.company || c.name}
                               </p>
                               <p className="text-xs text-[#64748B] dark:text-slate-400">
@@ -1995,7 +1996,7 @@ export function AdminPortal({
                                 href={safePb}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
+                                className="text-[#2563EB] dark:text-[#60A5FA] hover:underline"
                               >
                                 {safePb.replace(/^https?:\/\//, '')}
                               </a>
@@ -2013,7 +2014,7 @@ export function AdminPortal({
                                 className={`text-[11px] font-medium mt-0.5 ${
                                   isExpired
                                     ? 'text-[#DC2626] dark:text-rose-400'
-                                    : 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                                    : 'text-[#EA580C] dark:text-[#FF8A33]'
                                 }`}
                               >
                                 {isExpired
@@ -2128,7 +2129,7 @@ export function AdminPortal({
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0A1F44] dark:text-slate-200">
                       {col.title}
                     </h2>
-                    <span className="text-xs font-semibold tabular-nums bg-[#1D4ED8] text-white px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-semibold tabular-nums bg-[#FF6B00] text-white px-2 py-0.5 rounded-full">
                       {col.items.length}
                     </span>
                   </div>
@@ -2152,7 +2153,7 @@ export function AdminPortal({
                               }}
                               className="text-left min-w-0"
                             >
-                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] transition-colors">
+                              <p className="text-sm font-medium text-[#0A1F44] dark:text-white hover:text-[#FF6B00] dark:hover:text-[#FF8A33] transition-colors">
                                 {order.title}
                               </p>
                               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
@@ -2179,7 +2180,7 @@ export function AdminPortal({
                                       col.key === 'planned' ? 'in_progress' : 'completed',
                                     )
                                   }
-                                  className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline whitespace-nowrap"
+                                  className="text-xs font-semibold text-[#EA580C] dark:text-[#FF8A33] hover:underline whitespace-nowrap"
                                 >
                                   {col.key === 'planned' ? 'Starten' : 'Abschließen'}
                                 </button>
@@ -2342,7 +2343,7 @@ export function AdminPortal({
                       <span
                         className={`text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                           active
-                            ? 'bg-[#1D4ED8] text-white'
+                            ? 'bg-[#FF6B00] text-white'
                             : 'bg-[#EEF2F6] dark:bg-slate-800 text-[#64748B] dark:text-slate-300'
                         }`}
                       >
@@ -2360,7 +2361,7 @@ export function AdminPortal({
                   value={invoiceSearch}
                   onChange={(e) => setInvoiceSearch(e.target.value)}
                   placeholder="Nummer oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -2588,7 +2589,7 @@ export function AdminPortal({
                   value={docSearch}
                   onChange={(e) => setDocSearch(e.target.value)}
                   placeholder="Dokument oder Kunde suchen..."
-                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:outline-none"
+                  className="w-full rounded-lg bg-white dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:border-[#FF6B00] focus:outline-none"
                 />
               </div>
             </div>
@@ -2697,7 +2698,7 @@ export function AdminPortal({
               </h2>
               <div className="flex items-center gap-4 text-xs text-[#64748B] dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]" aria-hidden="true" />
+                  <span className="w-2.5 h-2.5 rounded-xs bg-[#FF6B00]" aria-hidden="true" />
                   Einnahmen
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -2715,7 +2716,7 @@ export function AdminPortal({
                     <div className="w-full flex-1 flex items-end justify-center gap-1.5">
                       <div
                         title={`Einnahmen ${bucket.label}: ${formatCurrency(bucket.income)}`}
-                        className="w-3.5 sm:w-5 rounded-t-md bg-[#1D4ED8] min-h-[3px]"
+                        className="w-3.5 sm:w-5 rounded-t-md bg-[#FF6B00] min-h-[3px]"
                         style={{height: `${bucket.income > 0 ? Math.max(6, incPct) : 2}%`}}
                       />
                       <div
@@ -2833,7 +2834,7 @@ export function AdminPortal({
                     value={chatSearch}
                     onChange={(e) => setChatSearch(e.target.value)}
                     placeholder="Kunde suchen..."
-                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#162033] focus:border-[#1D4ED8] focus:outline-none"
+                    className="w-full rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#E5E9F0] dark:border-slate-700/80 pl-8 pr-3 py-2 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:bg-white dark:focus:bg-[#162033] focus:border-[#FF6B00] focus:outline-none"
                   />
                 </div>
               </div>
@@ -2852,7 +2853,7 @@ export function AdminPortal({
                         onClick={() => setActiveChatCustomerId(t.customer.id)}
                         className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
                           active
-                            ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20'
+                            ? 'bg-[#FFF7ED] dark:bg-[#FF6B00]/15'
                             : 'hover:bg-[#F8FAFC] dark:hover:bg-[#111827]'
                         }`}
                       >
@@ -2867,7 +2868,7 @@ export function AdminPortal({
                               {t.customer.company || t.customer.name}
                             </span>
                             {t.unread > 0 && (
-                              <span className="bg-[#1D4ED8] text-white text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
+                              <span className="bg-[#FF6B00] text-white text-[10.5px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full leading-none shrink-0">
                                 {t.unread}
                               </span>
                             )}
@@ -2923,7 +2924,7 @@ export function AdminPortal({
                             <div
                               className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                                 isAdminMsg
-                                  ? 'bg-[#1D4ED8] text-white rounded-br-sm'
+                                  ? 'bg-[#FF6B00] text-white rounded-br-sm'
                                   : 'bg-white dark:bg-[#162033] border border-[#E5E9F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-bl-sm'
                               }`}
                             >
@@ -2981,90 +2982,17 @@ export function AdminPortal({
 
       {/* ==================== EINSTELLUNGEN ==================== */}
       {activeTab === 'settings' && (
-        <div className="space-y-5 max-w-4xl">
-          <div>
-            <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
-              Einstellungen
-            </h1>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-              Mandanten-Infrastruktur, Docker/PocketBase-Vorlage und Portal-Konfiguration.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <section className={`${CARD_CLASS} p-6 space-y-4`}>
-              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                Tenant-Architektur (Isolierte PocketBase)
-              </h2>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
-                Jede Firma betreibt ihren eigenen Docker-Container und eine eigene PocketBase-Datenbank
-                (keine geteilte Multi-Tenant-Tabelle, kein <code className="font-mono">firma_id</code>).
-              </p>
-              <dl className="space-y-2.5 text-xs pt-2 border-t border-[#EDF0F5] dark:border-slate-800">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Admin PocketBase</dt>
-                  <dd className="font-mono text-[#0A1F44] dark:text-white">pb-admin.bructa.de</dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Tenant URL-Muster</dt>
-                  <dd className="font-mono text-[#0A1F44] dark:text-white">
-                    https://pb-&#123;slug&#125;.bructa.de
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Docker Container-Muster</dt>
-                  <dd className="font-mono text-[#0A1F44] dark:text-white">pb-&#123;slug&#125;</dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Standard-Testphase</dt>
-                  <dd className="font-semibold text-[#0A1F44] dark:text-white">14 Tage</dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">USt. / MwSt.-Satz</dt>
-                  <dd className="font-semibold text-[#0A1F44] dark:text-white">19 % DE</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className={`${CARD_CLASS} p-6 space-y-4`}>
-              <h2 className="text-base font-semibold text-[#0A1F44] dark:text-white">
-                Administrator-Konto & Status
-              </h2>
-              <dl className="space-y-2.5 text-xs pt-2 border-t border-[#EDF0F5] dark:border-slate-800">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Angemeldet als</dt>
-                  <dd className="font-semibold text-[#0A1F44] dark:text-white">
-                    {session.user.name}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">E-Mail</dt>
-                  <dd className="font-mono text-[#0A1F44] dark:text-white">{session.user.email}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">Rolle</dt>
-                  <dd className="font-mono text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
-                    admin
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-[#64748B] dark:text-slate-400">System / Status</dt>
-                  <dd>
-                    <a
-                      href="https://status.bructa.de"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline"
-                    >
-                      <span>status.bructa.de</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          </div>
-        </div>
+        <AdminSettingsPage
+          session={session}
+          stats={{
+            customers: customers.length,
+            orders: orders.length,
+            invoices: invoices.length,
+            documents: documents.length,
+          }}
+          onLogout={onLogout}
+          onNotify={onNotify}
+        />
       )}
 
       <CustomerDetailModal

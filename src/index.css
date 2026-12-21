@@ -11,8 +11,9 @@
   --color-bructa-navy-deep: #070d18;
   --color-bructa-navy-dark: #0f172a;
   --color-bructa-navy-active: #16233b;
-  --color-bructa-blue: #1d4ed8;
-  --color-bructa-blue-hover: #1e40af;
+  --color-bructa-orange: #ff6b00;
+  --color-bructa-orange-hover: #e56000;
+  --color-bructa-blue: #2563eb;
   --color-bructa-teal: #00c2a8;
   --color-bructa-canvas: #f4f6f9;
   --color-bructa-canvas-dark: #111827;
@@ -54,7 +55,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #1d4ed8;
+    outline: 2px solid #ff6b00;
     outline-offset: 2px;
   }
 

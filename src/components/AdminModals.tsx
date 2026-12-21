@@ -134,7 +134,7 @@ export function CustomerDetailModal({
           <div>
             <p className="text-[#64748B] dark:text-slate-400">Docker Container Name</p>
             <p className="mt-1 font-mono font-semibold text-[#0A1F44] dark:text-white inline-flex items-center gap-1.5">
-              <Server className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              <Server className="w-3.5 h-3.5 text-[#FF6B00] dark:text-[#FF8A33]" />
               <span>{customer.docker_container || '–'}</span>
             </p>
           </div>
@@ -146,7 +146,7 @@ export function CustomerDetailModal({
                 href={safePbUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1.5 font-mono font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline break-all"
+                className="mt-1 inline-flex items-center gap-1.5 font-mono font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline break-all"
               >
                 <span>{safePbUrl}</span>
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -1054,7 +1054,7 @@ export function OrderModal({
               step="5"
               value={status === 'completed' ? 100 : progress}
               onChange={(e) => setProgress(Number(e.target.value))}
-              className="w-full mt-2.5 accent-[#1D4ED8]"
+              className="w-full mt-2.5 accent-[#FF6B00]"
             />
           </div>
           <div>
