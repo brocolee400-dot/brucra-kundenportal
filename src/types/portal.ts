@@ -178,10 +178,47 @@ export type AdminTab =
   | 'orders'
   | 'invoices'
   | 'plans'
+  | 'modules'
   | 'documents'
   | 'messages'
   | 'finance'
   | 'settings';
+
+export type PortalApp = 'Hausmeister Pro' | 'BauStimme' | 'Portal' | 'Automatisierung';
+
+export type ModuleIconKey =
+  | 'CheckSquare'
+  | 'Clock'
+  | 'Trees'
+  | 'FolderOpen'
+  | 'Receipt'
+  | 'MessageSquare'
+  | 'Users'
+  | 'Building2'
+  | 'BarChart3'
+  | 'FileSpreadsheet'
+  | 'BookOpen'
+  | 'Blocks'
+  | 'Briefcase'
+  | 'Globe'
+  | 'Snowflake'
+  | 'Wrench'
+  | 'Settings';
+
+export interface ModuleDefinition {
+  id: string;
+  name: string;
+  pbField: string;
+  priceMonthly: number;
+  description: string;
+  icon: ModuleIconKey;
+  app: PortalApp;
+  globalEnabled: boolean;
+  isCustom?: boolean;
+}
+
+export type CustomerModuleFlags = Record<string, boolean>;
+export type PlanModuleMap = Record<PlanName, Record<string, boolean>>;
 
 export interface ToastMessage {
   id: number;

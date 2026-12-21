@@ -3,19 +3,30 @@ import {ExternalLink, Pencil, Server} from 'lucide-react';
 import {
   PLAN_CATALOG,
   type AccountStatus,
+  type CustomerModuleFlags,
   type CustomerStatus,
   type DocumentCategory,
   type ExpenseCategory,
   type InvoiceRecord,
   type InvoiceStatus,
+  type ModuleDefinition,
   type OrderRecord,
   type OrderStatus,
   type PaymentMethodType,
   type PaymentStatus,
+  type PlanModuleMap,
   type PlanName,
+  type PortalApp,
   type PortalUser,
   type ToastMessage,
 } from '../types/portal';
+import {
+  loadCustomerModules,
+  PORTAL_APPS,
+  renderModuleIcon,
+  syncCustomerModulesToPocketBase,
+} from '../lib/modules';
+import {ModuleToggleSwitch} from './AdminModulesPage';
 import {
   formatCurrency,
   formatCustomerCode,
@@ -48,6 +59,9 @@ interface CustomerDetailModalProps {
   open: boolean;
   customer: PortalUser | null;
   derivedPaymentStatus?: PaymentStatus;
+  modules?: ModuleDefinition[];
+  planModules?: PlanModuleMap;
+  onNotify?: NotifyFn;
   onClose: () => void;
   onEdit: (customer: PortalUser) => void;
   onOpenChat: (customerId: string) => void;
@@ -59,12 +73,35 @@ export function CustomerDetailModal({
   open,
   customer,
   derivedPaymentStatus,
+  modules = [],
+  planModules,
+  onNotify,
   onClose,
   onEdit,
   onOpenChat,
   onCreateOrder,
   onCreateInvoice,
 }: CustomerDetailModalProps) {
+  const [modalTab, setModalTab] = useState<'overview' | 'modules'>('overview');
+  const [moduleAppFilter, setModuleAppFilter] = useState<'all' | PortalApp>('all');
+  const [moduleFlags, setModuleFlags] = useState<CustomerModuleFlags>({});
+  const [savingModules, setSavingModules] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !customer) return;
+    setModalTab('overview');
+    setModuleAppFilter('all');
+    setSyncNote(null);
+    const resolvedPlan = normalizePlan(customer.plan);
+    const fallbackPlanMap: PlanModuleMap = planModules || {
+      STANDALONE: {},
+      COMPLETE: {},
+      TEAM: {},
+    };
+    setModuleFlags(loadCustomerModules(customer.id, modules, resolvedPlan, fallbackPlanMap));
+  }, [open, customer?.id, modules, planModules]);
+
   if (!customer) return null;
 
   const plan = normalizePlan(customer.plan);
@@ -86,6 +123,21 @@ export function CustomerDetailModal({
     .filter(Boolean)
     .join(', ');
 
+  const visibleCustomerModules =
+    moduleAppFilter === 'all' ? modules : modules.filter((m) => m.app === moduleAppFilter);
+
+  async function handleSaveCustomerModules(nextFlags: CustomerModuleFlags) {
+    if (!customer) return;
+    setSavingModules(true);
+    try {
+      const result = await syncCustomerModulesToPocketBase(customer, nextFlags, modules);
+      setSyncNote(result.note);
+      onNotify?.(result.note, result.adminSynced || result.tenantSynced ? 'success' : 'info');
+    } finally {
+      setSavingModules(false);
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -95,6 +147,120 @@ export function CustomerDetailModal({
       maxWidthClass="max-w-2xl"
     >
       <div className="space-y-5">
+        {/* Tabs: Übersicht | Module */}
+        <div className="flex items-center gap-2 border-b border-[#E5E9F0] dark:border-slate-800 pb-2.5">
+          <button
+            type="button"
+            onClick={() => setModalTab('overview')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              modalTab === 'overview'
+                ? 'bg-[#FF6B00] text-white'
+                : 'text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+            }`}
+          >
+            Übersicht
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalTab('modules')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              modalTab === 'modules'
+                ? 'bg-[#FF6B00] text-white'
+                : 'text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+            }`}
+          >
+            Module ({modules.filter((m) => moduleFlags[m.pbField]).length}/{modules.length})
+          </button>
+        </div>
+
+        {modalTab === 'modules' ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['all', ...PORTAL_APPS] as const).map((entry) => (
+                  <button
+                    key={entry}
+                    type="button"
+                    onClick={() => setModuleAppFilter(entry)}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                      moduleAppFilter === entry
+                        ? 'bg-[#FF6B00]/15 text-[#EA580C] dark:text-[#FF8A33] border-[#FF6B00]/35'
+                        : 'border-transparent text-[#64748B] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {entry === 'all' ? 'Alle Apps' : entry}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={savingModules}
+                onClick={() => void handleSaveCustomerModules(moduleFlags)}
+                className={PRIMARY_BTN_CLASS}
+              >
+                {savingModules ? 'Speichert...' : 'Speichern'}
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+              {visibleCustomerModules.map((mod) => {
+                const enabled = Boolean(moduleFlags[mod.pbField]);
+                return (
+                  <div
+                    key={mod.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E9F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#111827] px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-white dark:bg-[#0B1220] border border-[#E5E9F0] dark:border-slate-700 text-[#FF6B00] flex items-center justify-center shrink-0">
+                        {renderModuleIcon(mod.icon, 'w-4 h-4')}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#0A1F44] dark:text-white truncate">
+                          {mod.name}{' '}
+                          <span className="font-normal text-[#64748B] dark:text-slate-400">
+                            ({mod.priceMonthly} €/Monat)
+                          </span>
+                        </p>
+                        <p className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 truncate">
+                          {mod.app} · {mod.pbField}
+                        </p>
+                      </div>
+                    </div>
+                    <ModuleToggleSwitch
+                      checked={enabled}
+                      disabled={savingModules}
+                      ariaLabel={`${mod.name} für ${customer.name} umschalten`}
+                      onChange={(next) => {
+                        const updated = {...moduleFlags, [mod.pbField]: next};
+                        setModuleFlags(updated);
+                        void handleSaveCustomerModules(updated);
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {syncNote && (
+              <p className="text-xs font-medium text-[#1A7A4C] dark:text-emerald-400 bg-[#ECFDF5] dark:bg-emerald-500/10 border border-[#A7F3D0] dark:border-emerald-500/30 rounded-lg px-3 py-2">
+                {syncNote}
+              </p>
+            )}
+
+            <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+              Synchronisiert <code className="font-mono">pb-admin.bructa.de → tenants</code> und
+              sendet ein Update an die Firmen-PocketBase (
+              <code className="font-mono">
+                {customer.pb_url ||
+                  (customer.tenant_slug
+                    ? `https://pb-${customer.tenant_slug}.bructa.de`
+                    : 'pb-[slug].bructa.de')}
+              </code>
+              ).
+            </p>
+          </div>
+        ) : (
+          <>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E5E9F0] dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-2.5">
             <TariffBadge plan={plan} price={price} />
@@ -275,6 +441,8 @@ export function CustomerDetailModal({
             Neue Rechnung
           </button>
         </div>
+          </>
+        )}
       </div>
     </Modal>
   );

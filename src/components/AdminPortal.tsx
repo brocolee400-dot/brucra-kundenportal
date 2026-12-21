@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BarChart3,
   Bell,
+  Blocks,
   Briefcase,
   Check,
   ChevronLeft,
@@ -43,6 +44,10 @@ import {
   PLAN_CATALOG,
   type AdminTab,
   type AuthSession,
+  type CustomerModuleFlags,
+  type ModuleDefinition,
+  type PlanModuleMap,
+  type PortalApp,
   type CustomerStatus,
   type DocumentCategory,
   type DocumentRecord,
@@ -106,6 +111,16 @@ import {
   OrderModal,
 } from './AdminModals';
 import {AdminSettingsPage} from './AdminSettingsPage';
+import {AdminModulesPage, AppModulesFloatingCard} from './AdminModulesPage';
+import {
+  loadCustomerModules,
+  loadModulesCatalog,
+  loadPlanModules,
+  PORTAL_APPS,
+  saveModulesCatalog,
+  savePlanModules,
+  syncCustomerModulesToPocketBase,
+} from '../lib/modules';
 
 interface AdminPortalProps {
   session: AuthSession;
@@ -122,6 +137,7 @@ const TAB_TITLES: Record<AdminTab, string> = {
   orders: 'Aufträge',
   invoices: 'Rechnungen',
   plans: 'Pakete & Tarife',
+  modules: 'Module',
   documents: 'Dokumente',
   messages: 'Nachrichten',
   finance: 'Finanzen',
@@ -150,8 +166,15 @@ export function AdminPortal({
   const [allExpenses, setAllExpenses] = useState<ExpenseRecord[]>([]);
 
   // App & Tenant Switcher state (Portal-Admin sees ALL Apps & ALL Tenants)
-  const PORTAL_APPS = ['Hausmeister Pro', 'BauStimme', 'Portal', 'Automatisierung'] as const;
-  type PortalApp = (typeof PORTAL_APPS)[number];
+  const [modulesCatalog, setModulesCatalog] = useState<ModuleDefinition[]>(() =>
+    loadModulesCatalog(),
+  );
+  const [planModules, setPlanModules] = useState<PlanModuleMap>(() =>
+    loadPlanModules(loadModulesCatalog()),
+  );
+  const [floatingModulesApp, setFloatingModulesApp] = useState<PortalApp | null>(null);
+  const [savingFloatingModules, setSavingFloatingModules] = useState(false);
+
   const [activeApp, setActiveApp] = useState<PortalApp>(() => {
     try {
       const saved = window.localStorage.getItem('bructa_active_app');
@@ -1013,6 +1036,7 @@ export function AdminPortal({
     {id: 'orders', label: 'Aufträge', icon: <FileText className="w-[17px] h-[17px]" />},
     {id: 'invoices', label: 'Rechnungen', icon: <Receipt className="w-[17px] h-[17px]" />},
     {id: 'plans', label: 'Pakete & Tarife', icon: <Briefcase className="w-[17px] h-[17px]" />},
+    {id: 'modules', label: 'Module', icon: <Blocks className="w-[17px] h-[17px]" />},
     {id: 'documents', label: 'Dokumente', icon: <FolderOpen className="w-[17px] h-[17px]" />},
     {
       id: 'messages',
@@ -1168,11 +1192,14 @@ export function AdminPortal({
               aria-label="App wechseln"
               value={activeApp}
               onChange={(e) => {
-                setActiveApp(e.target.value as PortalApp);
+                const nextApp = e.target.value as PortalApp;
+                setActiveApp(nextApp);
                 setActiveTenantId('all');
                 setPage(1);
                 setSelectedIds([]);
                 setActiveChatCustomerId('');
+                // Open Floating Card with all modules of the chosen App
+                setFloatingModulesApp(nextApp);
               }}
               className="rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700 px-2 py-1 text-xs font-semibold text-[#0A1F44] dark:text-white focus:border-[#FF6B00] focus:outline-none"
             >
@@ -1210,9 +1237,14 @@ export function AdminPortal({
       }
       contextBar={
         <>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0A1F44] text-white px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
+          <button
+            type="button"
+            onClick={() => setFloatingModulesApp(activeApp)}
+            title="Module für diese App öffnen"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#0A1F44] hover:bg-[#132C5E] text-white px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors"
+          >
             Aktive App: {activeApp}
-          </span>
+          </button>
           <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FFEAD7] dark:bg-[#FF6B00]/15 text-[#EA580C] dark:text-[#FF8A33] border border-[#FED7AA] dark:border-[#FF6B00]/30 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
             Tenant: {activeTenantLabel}
           </span>
@@ -2695,6 +2727,53 @@ export function AdminPortal({
                     <p className="text-sm text-[#475569] dark:text-slate-300 leading-relaxed">
                       {info.summary}
                     </p>
+                    <div className="pt-3 border-t border-[#EDF0F5] dark:border-slate-800 space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                        Enthaltene Module ({modulesCatalog.filter((m) => planModules[planKey]?.[m.pbField]).length}/{modulesCatalog.length})
+                      </p>
+                      <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                        {modulesCatalog
+                          .filter((m) => m.app === 'Hausmeister Pro' || m.isCustom)
+                          .map((mod) => {
+                            const included = Boolean(planModules[planKey]?.[mod.pbField]);
+                            return (
+                              <label
+                                key={mod.id}
+                                className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg hover:bg-[#F8FAFC] dark:hover:bg-[#111827] cursor-pointer"
+                              >
+                                <span className="text-[#1F2937] dark:text-slate-200 truncate">
+                                  {mod.name}
+                                  {mod.priceMonthly > 0 && (
+                                    <span className="text-[#64748B] dark:text-slate-400 ml-1">
+                                      ({mod.priceMonthly}€)
+                                    </span>
+                                  )}
+                                </span>
+                                <input
+                                  type="checkbox"
+                                  checked={included}
+                                  onChange={(e) => {
+                                    const next: PlanModuleMap = {
+                                      ...planModules,
+                                      [planKey]: {
+                                        ...(planModules[planKey] || {}),
+                                        [mod.pbField]: e.target.checked,
+                                      },
+                                    };
+                                    setPlanModules(next);
+                                    savePlanModules(next);
+                                    onNotify(
+                                      `Modul "${mod.name}" in Paket ${planKey} ${e.target.checked ? 'aktiviert' : 'deaktiviert'}.`,
+                                      'success',
+                                    );
+                                  }}
+                                  className="rounded border-slate-300 accent-[#FF6B00]"
+                                />
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="pt-4 border-t border-[#EDF0F5] dark:border-slate-800 space-y-3">
@@ -2729,6 +2808,38 @@ export function AdminPortal({
             })}
           </div>
         </div>
+      )}
+
+      {/* ==================== MODULE (ADMIN / SAMIR) ==================== */}
+      {activeTab === 'modules' && (
+        <AdminModulesPage
+          modules={modulesCatalog}
+          activeAppFilter="all"
+          onToggleGlobal={(moduleId, nextEnabled) => {
+            const next = modulesCatalog.map((m) =>
+              m.id === moduleId ? {...m, globalEnabled: nextEnabled} : m,
+            );
+            setModulesCatalog(next);
+            saveModulesCatalog(next);
+            onNotify(
+              `Modul ${nextEnabled ? 'global aktiviert' : 'global deaktiviert'}.`,
+              'success',
+            );
+          }}
+          onAddModule={(newMod) => {
+            const nextCatalog = [...modulesCatalog, newMod];
+            setModulesCatalog(nextCatalog);
+            saveModulesCatalog(nextCatalog);
+            const nextPlanMap: PlanModuleMap = {
+              STANDALONE: {...planModules.STANDALONE, [newMod.pbField]: false},
+              COMPLETE: {...planModules.COMPLETE, [newMod.pbField]: true},
+              TEAM: {...planModules.TEAM, [newMod.pbField]: newMod.priceMonthly === 0},
+            };
+            setPlanModules(nextPlanMap);
+            savePlanModules(nextPlanMap);
+          }}
+          onNotify={onNotify}
+        />
       )}
 
       {/* ==================== DOKUMENTE ==================== */}
@@ -3185,6 +3296,9 @@ export function AdminPortal({
         derivedPaymentStatus={
           detailCustomer ? resolveCustomerPaymentStatus(detailCustomer) : undefined
         }
+        modules={modulesCatalog}
+        planModules={planModules}
+        onNotify={onNotify}
         onClose={() => setDetailCustomer(null)}
         onEdit={(c) => {
           setEditingCustomer(c);
@@ -3248,6 +3362,63 @@ export function AdminPortal({
         onClose={() => setDocumentModalOpen(false)}
         onSaved={loadData}
         onNotify={onNotify}
+      />
+
+      {/* ==================== FLOATING CARD: APP-SWITCHER MODULE ==================== */}
+      <AppModulesFloatingCard
+        open={Boolean(floatingModulesApp)}
+        app={floatingModulesApp || activeApp}
+        modules={modulesCatalog}
+        targetCustomer={activeTenantRecord}
+        initialFlags={(() => {
+          const targetApp = floatingModulesApp || activeApp;
+          if (activeTenantRecord) {
+            return loadCustomerModules(
+              activeTenantRecord.id,
+              modulesCatalog,
+              normalizePlan(activeTenantRecord.plan),
+              planModules,
+            );
+          }
+          const flags: CustomerModuleFlags = {};
+          for (const m of modulesCatalog) {
+            if (m.app === targetApp) flags[m.pbField] = m.globalEnabled;
+          }
+          return flags;
+        })()}
+        saving={savingFloatingModules}
+        onCancel={() => setFloatingModulesApp(null)}
+        onSave={async (nextFlags) => {
+          const targetApp = floatingModulesApp || activeApp;
+          setSavingFloatingModules(true);
+          try {
+            if (activeTenantRecord) {
+              await syncCustomerModulesToPocketBase(
+                activeTenantRecord,
+                nextFlags,
+                modulesCatalog,
+              );
+            } else {
+              const nextCatalog = modulesCatalog.map((m) =>
+                m.app === targetApp && typeof nextFlags[m.pbField] === 'boolean'
+                  ? {...m, globalEnabled: nextFlags[m.pbField]}
+                  : m,
+              );
+              setModulesCatalog(nextCatalog);
+              saveModulesCatalog(nextCatalog);
+              // Best-effort sync to all customers in the active app
+              await Promise.allSettled(
+                appCustomers.map((c) =>
+                  syncCustomerModulesToPocketBase(c, nextFlags, nextCatalog),
+                ),
+              );
+            }
+            onNotify('Module gespeichert', 'success');
+            setFloatingModulesApp(null);
+          } finally {
+            setSavingFloatingModules(false);
+          }
+        }}
       />
     </WorkspaceShell>
   );
