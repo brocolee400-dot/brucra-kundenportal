@@ -142,12 +142,114 @@ export function AdminPortal({
   const [loading, setLoading] = useState(true);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
 
-  const [customers, setCustomers] = useState<PortalUser[]>([]);
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
-  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
-  const [messages, setMessages] = useState<MessageRecord[]>([]);
-  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [allCustomers, setAllCustomers] = useState<PortalUser[]>([]);
+  const [allOrders, setAllOrders] = useState<OrderRecord[]>([]);
+  const [allInvoices, setAllInvoices] = useState<InvoiceRecord[]>([]);
+  const [allDocuments, setAllDocuments] = useState<DocumentRecord[]>([]);
+  const [allMessages, setAllMessages] = useState<MessageRecord[]>([]);
+  const [allExpenses, setAllExpenses] = useState<ExpenseRecord[]>([]);
+
+  // App & Tenant Switcher state (Portal-Admin sees ALL Apps & ALL Tenants)
+  const PORTAL_APPS = ['Hausmeister Pro', 'BauStimme', 'Portal', 'Automatisierung'] as const;
+  type PortalApp = (typeof PORTAL_APPS)[number];
+  const [activeApp, setActiveApp] = useState<PortalApp>(() => {
+    try {
+      const saved = window.localStorage.getItem('bructa_active_app');
+      if (
+        saved === 'Hausmeister Pro' ||
+        saved === 'BauStimme' ||
+        saved === 'Portal' ||
+        saved === 'Automatisierung'
+      ) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return 'Hausmeister Pro';
+  });
+  const [activeTenantId, setActiveTenantId] = useState<string>('all');
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('bructa_active_app', activeApp);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [activeApp]);
+
+  function normalizeRecordApp(record: unknown): PortalApp {
+    if (!record || typeof record !== 'object') return 'Hausmeister Pro';
+    const obj = record as Record<string, unknown>;
+    const raw =
+      typeof obj.app === 'string'
+        ? obj.app
+        : typeof obj.product === 'string'
+          ? obj.product
+          : typeof obj.app_name === 'string'
+            ? obj.app_name
+            : '';
+    const norm = raw.trim().toLowerCase();
+    if (!norm) return 'Hausmeister Pro';
+    if (norm.includes('baustimme')) return 'BauStimme';
+    if (norm.includes('automatisierung') || norm.includes('automation')) return 'Automatisierung';
+    if (norm === 'portal' || norm.includes('bructa portal')) return 'Portal';
+    return 'Hausmeister Pro';
+  }
+
+  const appCustomers = useMemo(
+    () => allCustomers.filter((c) => normalizeRecordApp(c) === activeApp),
+    [allCustomers, activeApp],
+  );
+
+  // If tenant no longer belongs to selected app, reset to 'all'
+  useEffect(() => {
+    if (activeTenantId !== 'all' && !appCustomers.some((c) => c.id === activeTenantId)) {
+      setActiveTenantId('all');
+    }
+  }, [activeTenantId, appCustomers]);
+
+  const customers = useMemo(
+    () =>
+      activeTenantId === 'all'
+        ? appCustomers
+        : appCustomers.filter((c) => c.id === activeTenantId),
+    [appCustomers, activeTenantId],
+  );
+  const scopedCustomerIds = useMemo(() => new Set(customers.map((c) => c.id)), [customers]);
+  const orders = useMemo(
+    () => allOrders.filter((o) => scopedCustomerIds.has(o.customer)),
+    [allOrders, scopedCustomerIds],
+  );
+  const invoices = useMemo(
+    () => allInvoices.filter((i) => scopedCustomerIds.has(i.customer)),
+    [allInvoices, scopedCustomerIds],
+  );
+  const documents = useMemo(
+    () => allDocuments.filter((d) => scopedCustomerIds.has(d.customer)),
+    [allDocuments, scopedCustomerIds],
+  );
+  const messages = useMemo(
+    () => allMessages.filter((m) => scopedCustomerIds.has(m.customer)),
+    [allMessages, scopedCustomerIds],
+  );
+  const expenses = useMemo(
+    () =>
+      activeTenantId !== 'all'
+        ? []
+        : allExpenses.filter((e) => normalizeRecordApp(e) === activeApp),
+    [allExpenses, activeApp, activeTenantId],
+  );
+
+  const activeTenantRecord = useMemo(
+    () => (activeTenantId === 'all' ? null : appCustomers.find((c) => c.id === activeTenantId) || null),
+    [appCustomers, activeTenantId],
+  );
+  const activeTenantLabel = activeTenantRecord
+    ? activeTenantRecord.company || activeTenantRecord.name || activeTenantRecord.email
+    : 'Alle';
+  const adminDisplayName =
+    session.user.name?.trim() || session.user.email?.split('@')[0]?.trim() || 'Administrator';
 
   // Filters
   const [globalSearch, setGlobalSearch] = useState('');
@@ -211,24 +313,24 @@ export function AdminPortal({
     ]);
 
     if (usersRes.status === 'fulfilled') {
-      setCustomers(usersRes.value.items.filter((u) => normalizeRole(u.role) !== 'admin'));
+      setAllCustomers(usersRes.value.items.filter((u) => normalizeRole(u.role) !== 'admin'));
     } else {
       errors.push(`Kunden: ${getErrorMessage(usersRes.reason)}`);
     }
 
-    if (ordersRes.status === 'fulfilled') setOrders(ordersRes.value.items);
+    if (ordersRes.status === 'fulfilled') setAllOrders(ordersRes.value.items);
     else errors.push(`Aufträge: ${getErrorMessage(ordersRes.reason)}`);
 
-    if (invoicesRes.status === 'fulfilled') setInvoices(invoicesRes.value.items);
+    if (invoicesRes.status === 'fulfilled') setAllInvoices(invoicesRes.value.items);
     else errors.push(`Rechnungen: ${getErrorMessage(invoicesRes.reason)}`);
 
-    if (docsRes.status === 'fulfilled') setDocuments(docsRes.value.items);
+    if (docsRes.status === 'fulfilled') setAllDocuments(docsRes.value.items);
     else errors.push(`Dokumente: ${getErrorMessage(docsRes.reason)}`);
 
-    if (msgsRes.status === 'fulfilled') setMessages(msgsRes.value.items);
+    if (msgsRes.status === 'fulfilled') setAllMessages(msgsRes.value.items);
     else errors.push(`Nachrichten: ${getErrorMessage(msgsRes.reason)}`);
 
-    if (expRes.status === 'fulfilled') setExpenses(expRes.value.items);
+    if (expRes.status === 'fulfilled') setAllExpenses(expRes.value.items);
     else errors.push(`Ausgaben: ${getErrorMessage(expRes.reason)}`);
 
     setLoadErrors(errors);
@@ -247,7 +349,7 @@ export function AdminPortal({
     pb.collection('messages')
       .subscribe<MessageRecord>('*', (e) => {
         if (!active) return;
-        setMessages((prev) => {
+        setAllMessages((prev) => {
           if (e.action === 'create') {
             if (prev.some((m) => m.id === e.record.id)) return prev;
             return [...prev, e.record];
@@ -738,7 +840,7 @@ export function AdminPortal({
     Promise.allSettled(
       unread.map((m) => pb.collection('messages').update(m.id, {read_by_admin: true})),
     ).then(() => {
-      setMessages((prev) =>
+      setAllMessages((prev) =>
         prev.map((m) =>
           m.customer === activeChatCustomerId && m.sender_role === 'customer'
             ? {...m, read_by_admin: true}
@@ -762,7 +864,7 @@ export function AdminPortal({
         account_status: 'active',
         next_billing_date: nextBill,
       });
-      setCustomers((prev) =>
+      setAllCustomers((prev) =>
         prev.map((c) =>
           c.id === cust.id
             ? {...c, customer_status: 'Aktiv', account_status: 'active', next_billing_date: nextBill}
@@ -785,7 +887,7 @@ export function AdminPortal({
         customer_status: 'Testphase',
         trial_ends_at: nextTrialEnd,
       });
-      setCustomers((prev) =>
+      setAllCustomers((prev) =>
         prev.map((c) =>
           c.id === cust.id
             ? {...c, customer_status: 'Testphase', trial_ends_at: nextTrialEnd}
@@ -802,7 +904,7 @@ export function AdminPortal({
     try {
       const paidAt = new Date().toISOString();
       await pb.collection('invoices').update(inv.id, {status: 'paid', paid_at: paidAt});
-      setInvoices((prev) =>
+      setAllInvoices((prev) =>
         prev.map((item) => (item.id === inv.id ? {...item, status: 'paid', paid_at: paidAt} : item)),
       );
       onNotify(`Rechnung ${inv.invoice_number} als bezahlt markiert.`, 'success');
@@ -824,8 +926,8 @@ export function AdminPortal({
         read_by_customer: false,
         read_by_admin: true,
       });
-      setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
-      setInvoices((prev) =>
+      setAllMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+      setAllInvoices((prev) =>
         prev.map((item) => (item.id === inv.id ? {...item, last_reminder_at: nowIso} : item)),
       );
       onNotify(
@@ -846,7 +948,7 @@ export function AdminPortal({
             ? 0
             : Math.max(25, order.progress || 25);
       await pb.collection('orders').update(order.id, {status: nextStatus, progress: nextProgress});
-      setOrders((prev) =>
+      setAllOrders((prev) =>
         prev.map((o) =>
           o.id === order.id ? {...o, status: nextStatus, progress: nextProgress} : o,
         ),
@@ -860,9 +962,9 @@ export function AdminPortal({
   async function handleDeleteRecord(collection: 'orders' | 'documents' | 'expenses', id: string) {
     try {
       await pb.collection(collection).delete(id);
-      if (collection === 'orders') setOrders((prev) => prev.filter((o) => o.id !== id));
-      if (collection === 'documents') setDocuments((prev) => prev.filter((d) => d.id !== id));
-      if (collection === 'expenses') setExpenses((prev) => prev.filter((e) => e.id !== id));
+      if (collection === 'orders') setAllOrders((prev) => prev.filter((o) => o.id !== id));
+      if (collection === 'documents') setAllDocuments((prev) => prev.filter((d) => d.id !== id));
+      if (collection === 'expenses') setAllExpenses((prev) => prev.filter((e) => e.id !== id));
       setConfirmDeleteId(null);
       onNotify('Eintrag gelöscht.', 'success');
     } catch (err) {
@@ -885,7 +987,7 @@ export function AdminPortal({
         read_by_customer: false,
         read_by_admin: true,
       });
-      setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+      setAllMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
       setReplyBody('');
     } catch (err) {
       onNotify(getErrorMessage(err, 'Antwort konnte nicht gesendet werden.'), 'error');
@@ -1056,6 +1158,75 @@ export function AdminPortal({
       searchValue={globalSearch}
       onSearchChange={handleGlobalSearch}
       headerAction={headerAction}
+      headerSwitchers={
+        <>
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400">
+            <span className="font-semibold text-[#0A1F44] dark:text-slate-200 whitespace-nowrap">
+              App:
+            </span>
+            <select
+              aria-label="App wechseln"
+              value={activeApp}
+              onChange={(e) => {
+                setActiveApp(e.target.value as PortalApp);
+                setActiveTenantId('all');
+                setPage(1);
+                setSelectedIds([]);
+                setActiveChatCustomerId('');
+              }}
+              className="rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700 px-2 py-1 text-xs font-semibold text-[#0A1F44] dark:text-white focus:border-[#FF6B00] focus:outline-none"
+            >
+              {PORTAL_APPS.map((appName) => (
+                <option key={appName} value={appName}>
+                  {appName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-slate-400">
+            <span className="font-semibold text-[#0A1F44] dark:text-slate-200 whitespace-nowrap">
+              Tenant:
+            </span>
+            <select
+              aria-label="Tenant wechseln"
+              value={activeTenantId}
+              onChange={(e) => {
+                setActiveTenantId(e.target.value);
+                setPage(1);
+                setSelectedIds([]);
+                setActiveChatCustomerId(e.target.value === 'all' ? '' : e.target.value);
+              }}
+              className="rounded-lg bg-[#F4F6F9] dark:bg-[#111827] border border-[#DCE2EC] dark:border-slate-700 px-2 py-1 text-xs font-semibold text-[#0A1F44] dark:text-white max-w-[210px] focus:border-[#FF6B00] focus:outline-none"
+            >
+              <option value="all">Alle ({appCustomers.length})</option>
+              {appCustomers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.company || c.name || c.email}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      }
+      contextBar={
+        <>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0A1F44] text-white px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
+            Aktive App: {activeApp}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FFEAD7] dark:bg-[#FF6B00]/15 text-[#EA580C] dark:text-[#FF8A33] border border-[#FED7AA] dark:border-[#FF6B00]/30 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap">
+            Tenant: {activeTenantLabel}
+          </span>
+          {activeTenantId !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setActiveTenantId('all')}
+              className="text-[11px] font-semibold text-[#0A1F44] dark:text-slate-300 hover:underline whitespace-nowrap"
+            >
+              Alle Tenants anzeigen
+            </button>
+          )}
+        </>
+      }
     >
       {loadErrors.length > 0 && (
         <div
@@ -1086,10 +1257,11 @@ export function AdminPortal({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-[26px] font-semibold text-[#0A1F44] dark:text-white tracking-tight">
-                Übersicht
+                Guten Morgen, {adminDisplayName}
               </h1>
               <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1">
-                MRR, Testphasen, fällige Rechnungen und alle Tenants auf einen Blick.
+                {activeApp} · Tenant: {activeTenantLabel} — MRR, Testphasen, fällige Rechnungen und
+                Aufträge auf einen Blick.
               </p>
             </div>
             <button type="button" onClick={loadData} disabled={loading} className={SECONDARY_BTN_CLASS}>
@@ -1251,8 +1423,11 @@ export function AdminPortal({
                       className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#111827] transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#0A1F44] dark:text-white truncate">
-                          {getCustomerLabel(inv.customer, inv.expand?.customer)}
+                        <p className="text-sm font-medium text-[#0A1F44] dark:text-white truncate flex items-center gap-2">
+                          <span className="truncate">
+                            {activeTenantId === 'all' ? 'Tenant: ' : ''}
+                            {getCustomerLabel(inv.customer, inv.expand?.customer)}
+                          </span>
                         </p>
                         <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
                           {inv.invoice_number} · {formatCurrency(inv.amount_gross ?? inv.amount)}
@@ -1316,6 +1491,7 @@ export function AdminPortal({
                         {order.title}
                       </p>
                       <p className="text-xs text-[#64748B] dark:text-slate-400 truncate mt-0.5">
+                        {activeTenantId === 'all' ? 'Tenant: ' : ''}
                         {getCustomerLabel(order.customer, order.expand?.customer)}
                       </p>
                     </div>
@@ -2157,6 +2333,7 @@ export function AdminPortal({
                                 {order.title}
                               </p>
                               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                                {activeTenantId === 'all' ? 'Tenant: ' : ''}
                                 {getCustomerLabel(order.customer, order.expand?.customer)}
                                 {order.amount ? ` · ${formatCurrency(order.amount)}` : ''}
                               </p>
@@ -2240,6 +2417,7 @@ export function AdminPortal({
                             </p>
                           </td>
                           <td className="py-3.5 px-4 text-[#334155] dark:text-slate-300">
+                            {activeTenantId === 'all' ? 'Tenant: ' : ''}
                             {getCustomerLabel(order.customer, order.expand?.customer)}
                           </td>
                           <td className="py-3.5 px-4">
@@ -2402,6 +2580,7 @@ export function AdminPortal({
                           </td>
                           <td className="py-3.5 px-4">
                             <p className="font-semibold text-[#0A1F44] dark:text-white">
+                              {activeTenantId === 'all' ? 'Tenant: ' : ''}
                               {getCustomerLabel(inv.customer, inv.expand?.customer)}
                             </p>
                             {inv.description && (
@@ -2613,6 +2792,7 @@ export function AdminPortal({
                         {doc.title}
                       </p>
                       <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                        {activeTenantId === 'all' ? 'Tenant: ' : ''}
                         {getCustomerLabel(doc.customer, doc.expand?.customer)} · {doc.category} ·{' '}
                         {formatDate(doc.created)}
                       </p>
@@ -2983,7 +3163,11 @@ export function AdminPortal({
       {/* ==================== EINSTELLUNGEN ==================== */}
       {activeTab === 'settings' && (
         <AdminSettingsPage
+          key={`${activeApp}:${activeTenantId}`}
           session={session}
+          activeApp={activeApp}
+          activeTenantId={activeTenantId}
+          activeTenantLabel={activeTenantLabel}
           stats={{
             customers: customers.length,
             orders: orders.length,

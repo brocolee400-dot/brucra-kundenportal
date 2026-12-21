@@ -31,16 +31,15 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const DEFAULT_PRIMARY_COLOR = '#FF6B00';
 const DEFAULT_SECONDARY_COLOR = '#0A1F44';
 const DEFAULT_APP_NAME = 'Hausmeister Pro';
-const DEFAULT_GREETING = 'Guten Morgen, Stefan';
 const DEFAULT_EMAIL_SIGNATURE =
-  'Mit freundlichen Grüßen\nIhr Team von Hausmeister Pro\nBRUCTA Consulting & Automatisierung';
+  'Mit freundlichen Grüßen\nIhr Team von BRUCTA Consulting & Automatisierung';
 
 type TrialPeriod = '7 Tage' | '14 Tage' | '30 Tage';
 type TaxRate = '19% DE' | '0%' | '20% AT';
 type PortalLanguage = 'Deutsch' | 'Hrvatski' | 'Türkçe' | 'Polski';
 type InvoiceTemplate = 'Standard' | 'Mit Logo' | 'Minimal';
 type PaymentTerms = '7 Tage' | '14 Tage' | '30 Tage';
-type EmployeeRole = 'Chef' | 'Mitarbeiter';
+type EmployeeRole = 'Mitarbeiter';
 type EmployeeStatus = 'active' | 'invited' | 'disabled';
 
 interface TenantSettings {
@@ -143,17 +142,55 @@ const DEFAULT_BRANDING: TenantBrandingSettings = {
   primaryColor: DEFAULT_PRIMARY_COLOR,
   secondaryColor: DEFAULT_SECONDARY_COLOR,
   appName: DEFAULT_APP_NAME,
-  greetingText: DEFAULT_GREETING,
+  greetingText: 'Guten Morgen, Administrator',
   emailSignature: DEFAULT_EMAIL_SIGNATURE,
 };
 
-function getTenantStorageKey(session: AuthSession): string {
+function getAdminGreeting(session: AuthSession): string {
+  const adminName =
+    session.user.name?.trim() || session.user.email?.split('@')[0]?.trim() || 'Administrator';
+  return `Guten Morgen, ${adminName}`;
+}
+
+function sanitizeStoredGreeting(raw: unknown, fallbackGreeting: string): string {
+  if (typeof raw !== 'string') return fallbackGreeting;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallbackGreeting;
+  // Never show customer employee names (e.g. legacy "Stefan") in the Portal Admin Panel
+  if (/\bstefan\b/i.test(trimmed)) return fallbackGreeting;
+  return trimmed;
+}
+
+function getScopeKey(activeApp: string, activeTenantId: string): string {
+  const safeApp = activeApp.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'hausmeister-pro';
+  const safeTenant = activeTenantId.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'all';
+  return `${safeApp}_${safeTenant}`;
+}
+
+function getSettingsStorageKey(activeApp: string, activeTenantId: string): string {
+  if (activeApp === 'Hausmeister Pro' && activeTenantId === 'all') {
+    return SETTINGS_STORAGE_KEY;
+  }
+  return `${SETTINGS_STORAGE_KEY}_${getScopeKey(activeApp, activeTenantId)}`;
+}
+
+function getTenantStorageKey(
+  session: AuthSession,
+  activeApp: string,
+  activeTenantId: string,
+): string {
+  if (activeTenantId && activeTenantId !== 'all') {
+    const safeTenant = activeTenantId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'default';
+    const safeApp = activeApp.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'hausmeister-pro';
+    return `${BRANDING_STORAGE_PREFIX}${safeApp}_${safeTenant}`;
+  }
   const rawSlug =
     session.user.tenant_slug?.trim().toLowerCase() ||
     session.user.id?.trim().toLowerCase() ||
     'default';
   const safeSlug = rawSlug.replace(/[^a-z0-9_-]/g, '') || 'default';
-  return `${BRANDING_STORAGE_PREFIX}${safeSlug}`;
+  const safeApp = activeApp.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'hausmeister-pro';
+  return `${BRANDING_STORAGE_PREFIX}${safeApp}_${safeSlug}`;
 }
 
 function normalizeHexColor(value: unknown, fallback: string): string {
@@ -201,17 +238,7 @@ function buildDefaultSettings(session: AuthSession): StoredAdminSettings {
       footer: 'Vielen Dank für Ihren Auftrag.',
       paymentTerms: '14 Tage',
     },
-    employees: [
-      {
-        id: 'emp-owner',
-        name: session.user.name || 'Administrator',
-        email: session.user.email || 'admin@bructa.de',
-        role: 'Chef',
-        active: true,
-        status: 'active',
-        invitedAt: nowIso,
-      },
-    ],
+    employees: [],
     lastBackupAt: '',
     backups: [],
     twoFactorEnabled: false,
@@ -230,10 +257,16 @@ function isSafeLogoDataUrl(value: unknown): string {
   return '';
 }
 
-function loadSettings(session: AuthSession): StoredAdminSettings {
+function loadSettings(
+  session: AuthSession,
+  activeApp: string,
+  activeTenantId: string,
+): StoredAdminSettings {
   const fallback = buildDefaultSettings(session);
   try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(getSettingsStorageKey(activeApp, activeTenantId)) ??
+      window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<StoredAdminSettings>;
     return {
@@ -312,30 +345,30 @@ function loadSettings(session: AuthSession): StoredAdminSettings {
             ? parsed.invoice.paymentTerms
             : fallback.invoice.paymentTerms,
       },
-      employees:
-        Array.isArray(parsed.employees) && parsed.employees.length > 0
-          ? parsed.employees
-              .filter(
-                (item): item is EmployeeItem =>
-                  Boolean(item) &&
-                  typeof item.id === 'string' &&
-                  typeof item.name === 'string' &&
-                  typeof item.email === 'string' &&
-                  (item.role === 'Chef' || item.role === 'Mitarbeiter') &&
-                  typeof item.active === 'boolean',
-              )
-              .map((item) => ({
-                ...item,
-                status:
-                  item.status === 'active' ||
-                  item.status === 'invited' ||
-                  item.status === 'disabled'
-                    ? item.status
-                    : item.active
-                      ? 'active'
-                      : 'disabled',
-              }))
-          : fallback.employees,
+      employees: Array.isArray(parsed.employees)
+        ? parsed.employees
+            .filter(
+              (item): item is EmployeeItem =>
+                Boolean(item) &&
+                typeof item.id === 'string' &&
+                typeof item.name === 'string' &&
+                typeof item.email === 'string' &&
+                item.id !== 'emp-owner' &&
+                typeof item.active === 'boolean',
+            )
+            .map((item) => ({
+              ...item,
+              role: 'Mitarbeiter' as EmployeeRole,
+              status:
+                item.status === 'active' ||
+                item.status === 'invited' ||
+                item.status === 'disabled'
+                  ? item.status
+                  : item.active
+                    ? 'active'
+                    : 'disabled',
+            }))
+        : fallback.employees,
       lastBackupAt: typeof parsed.lastBackupAt === 'string' ? parsed.lastBackupAt : '',
       backups: Array.isArray(parsed.backups)
         ? parsed.backups
@@ -356,11 +389,22 @@ function loadSettings(session: AuthSession): StoredAdminSettings {
   }
 }
 
-function loadTenantBranding(session: AuthSession): TenantBrandingSettings {
-  const key = getTenantStorageKey(session);
+function loadTenantBranding(
+  session: AuthSession,
+  activeApp: string,
+  activeTenantId: string,
+): TenantBrandingSettings {
+  const key = getTenantStorageKey(session, activeApp, activeTenantId);
+  const adminGreeting = getAdminGreeting(session);
+  const defaultApp = activeApp || DEFAULT_APP_NAME;
+  const fallback: TenantBrandingSettings = {
+    ...DEFAULT_BRANDING,
+    appName: defaultApp,
+    greetingText: adminGreeting,
+  };
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return {...DEFAULT_BRANDING};
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<TenantBrandingSettings>;
     return {
       logoDataUrl: isSafeLogoDataUrl(parsed.logoDataUrl),
@@ -370,29 +414,40 @@ function loadTenantBranding(session: AuthSession): TenantBrandingSettings {
       appName:
         typeof parsed.appName === 'string' && parsed.appName.trim()
           ? parsed.appName.trim()
-          : DEFAULT_APP_NAME,
-      greetingText:
-        typeof parsed.greetingText === 'string' ? parsed.greetingText : DEFAULT_GREETING,
+          : defaultApp,
+      greetingText: sanitizeStoredGreeting(parsed.greetingText, adminGreeting),
       emailSignature:
         typeof parsed.emailSignature === 'string'
           ? parsed.emailSignature
           : DEFAULT_EMAIL_SIGNATURE,
     };
   } catch {
-    return {...DEFAULT_BRANDING};
+    return fallback;
   }
 }
 
-function persistSettings(next: StoredAdminSettings) {
+function persistSettings(
+  activeApp: string,
+  activeTenantId: string,
+  next: StoredAdminSettings,
+) {
   try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(
+      getSettingsStorageKey(activeApp, activeTenantId),
+      JSON.stringify(next),
+    );
   } catch {
     // Ignore storage quota errors
   }
 }
 
-function persistTenantBranding(session: AuthSession, next: TenantBrandingSettings) {
-  const key = getTenantStorageKey(session);
+function persistTenantBranding(
+  session: AuthSession,
+  activeApp: string,
+  activeTenantId: string,
+  next: TenantBrandingSettings,
+) {
+  const key = getTenantStorageKey(session, activeApp, activeTenantId);
   try {
     window.localStorage.setItem(key, JSON.stringify(next));
   } catch {
@@ -563,6 +618,9 @@ function StatusToggle({
 
 interface AdminSettingsPageProps {
   session: AuthSession;
+  activeApp?: string;
+  activeTenantId?: string;
+  activeTenantLabel?: string;
   stats: {
     customers: number;
     orders: number;
@@ -575,13 +633,19 @@ interface AdminSettingsPageProps {
 
 export function AdminSettingsPage({
   session,
+  activeApp = 'Hausmeister Pro',
+  activeTenantId = 'all',
+  activeTenantLabel = 'Alle',
   stats,
   onLogout,
   onNotify,
 }: AdminSettingsPageProps) {
-  const [settings, setSettings] = useState<StoredAdminSettings>(() => loadSettings(session));
+  const adminGreeting = getAdminGreeting(session);
+  const [settings, setSettings] = useState<StoredAdminSettings>(() =>
+    loadSettings(session, activeApp, activeTenantId),
+  );
   const [branding, setBranding] = useState<TenantBrandingSettings>(() =>
-    loadTenantBranding(session),
+    loadTenantBranding(session, activeApp, activeTenantId),
   );
 
   // Edit modes (all cards follow Bearbeiten -> Speichern / Abbrechen)
@@ -667,8 +731,8 @@ export function AdminSettingsPage({
 
   // Keep synced with storage on updates
   useEffect(() => {
-    persistSettings(settings);
-  }, [settings]);
+    persistSettings(activeApp, activeTenantId, settings);
+  }, [activeApp, activeTenantId, settings]);
 
   // Best-effort load tenant branding from PocketBase `einstellungen` if present
   useEffect(() => {
@@ -691,12 +755,11 @@ export function AdminSettingsPage({
               typeof rec.app_name === 'string' && rec.app_name.trim()
                 ? rec.app_name.trim()
                 : prev.appName,
-            greetingText:
-              typeof rec.greeting_text === 'string' ? rec.greeting_text : prev.greetingText,
+            greetingText: sanitizeStoredGreeting(rec.greeting_text, prev.greetingText),
             emailSignature:
               typeof rec.email_signature === 'string' ? rec.email_signature : prev.emailSignature,
           };
-          persistTenantBranding(session, next);
+          persistTenantBranding(session, activeApp, activeTenantId, next);
           return next;
         });
         setBrandingPbSynced(true);
@@ -708,11 +771,11 @@ export function AdminSettingsPage({
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [session, activeApp, activeTenantId]);
 
   function commitSettings(next: StoredAdminSettings) {
     setSettings(next);
-    persistSettings(next);
+    persistSettings(activeApp, activeTenantId, next);
   }
 
   function showTimedFeedback(
@@ -1226,21 +1289,25 @@ export function AdminSettingsPage({
     try {
       setBranding(updated);
       setBrandingDraft(updated);
-      persistTenantBranding(session, updated);
+      persistTenantBranding(session, activeApp, activeTenantId, updated);
       await persistBrandingToPbBestEffort(updated);
       setEditingBranding(false);
       showTimedFeedback(setBrandingFeedback, {tone: 'success', text: 'Gespeichert'});
-      onNotify('Branding für diesen Betrieb gespeichert.', 'success');
+      onNotify(`Branding für ${activeApp} · ${activeTenantLabel} gespeichert.`, 'success');
     } finally {
       setBrandingBusy(false);
     }
   }
 
   async function handleResetAllBranding() {
-    const defaults = {...DEFAULT_BRANDING};
+    const defaults: TenantBrandingSettings = {
+      ...DEFAULT_BRANDING,
+      appName: activeApp || DEFAULT_APP_NAME,
+      greetingText: adminGreeting,
+    };
     setBranding(defaults);
     setBrandingDraft(defaults);
-    persistTenantBranding(session, defaults);
+    persistTenantBranding(session, activeApp, activeTenantId, defaults);
     await persistBrandingToPbBestEffort(defaults);
     setBrandingResetOpen(false);
     setEditingBranding(false);
@@ -1262,7 +1329,9 @@ export function AdminSettingsPage({
           Einstellungen
         </h1>
         <p className="text-sm text-[#6B7280] dark:text-slate-400 mt-1">
-          Mandanten-Infrastruktur, Docker/PocketBase-Vorlage und Portal-Konfiguration.
+          Mandanten-Infrastruktur, Docker/PocketBase-Vorlage und Portal-Konfiguration für{' '}
+          <span className="font-semibold text-[#0A1F44] dark:text-white">{activeApp}</span> ·{' '}
+          <span className="font-semibold text-[#0A1F44] dark:text-white">{activeTenantLabel}</span>.
         </p>
       </div>
 
@@ -2024,7 +2093,18 @@ export function AdminSettingsPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EDF0F5] dark:divide-slate-800/80">
-                {settings.employees.map((emp) => {
+                {settings.employees.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="py-5 text-center text-[#6B7280] dark:text-slate-400"
+                    >
+                      Noch keine Mitarbeiter eingeladen. Mitarbeiter haben nur Zugriff auf ihre
+                      eigenen Aufgaben (kein Admin, kein Kunde-Chef, kein Portal).
+                    </td>
+                  </tr>
+                ) : (
+                  settings.employees.map((emp) => {
                   const statusLabel = !emp.active
                     ? 'Deaktiviert'
                     : emp.status === 'invited'
@@ -2077,7 +2157,8 @@ export function AdminSettingsPage({
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
@@ -2429,7 +2510,7 @@ export function AdminSettingsPage({
                         setBrandingDraft((p) => ({...p, greetingText: e.target.value}))
                       }
                       className={CARD_INPUT}
-                      placeholder="Guten Morgen, Stefan"
+                      placeholder={adminGreeting}
                     />
                   ) : (
                     <p className="font-semibold text-[#1F2937] dark:text-white">
@@ -2588,7 +2669,7 @@ export function AdminSettingsPage({
                   </div>
                   <div className="px-3.5 py-3 bg-[#F8F9FA] dark:bg-[#111827] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#1F2937] dark:text-white truncate">
-                      {activeBrandingPreview.greetingText || DEFAULT_GREETING}
+                      {activeBrandingPreview.greetingText || adminGreeting}
                     </span>
                     <span
                       className="rounded px-2 py-1 text-[11px] font-semibold text-white shrink-0"
@@ -2841,9 +2922,11 @@ export function AdminSettingsPage({
               onChange={(e) => setInviteRole(e.target.value as EmployeeRole)}
               className={CARD_INPUT}
             >
-              <option value="Chef">Chef</option>
               <option value="Mitarbeiter">Mitarbeiter</option>
             </select>
+            <p className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-1">
+              Mitarbeiter bei einem Kunden – kein Admin, kein Kunde-Chef, kein Portal-Zugriff.
+            </p>
           </div>
 
           <InlineFeedback feedback={inviteFeedback} />
@@ -2882,9 +2965,11 @@ export function AdminSettingsPage({
               onChange={(e) => setEditEmpRole(e.target.value as EmployeeRole)}
               className={CARD_INPUT}
             >
-              <option value="Chef">Chef</option>
               <option value="Mitarbeiter">Mitarbeiter</option>
             </select>
+            <p className="text-[11px] text-[#6B7280] dark:text-slate-400 mt-1">
+              Mitarbeiter sehen nur ihre eigenen Aufgaben, Timer und Fotos.
+            </p>
           </div>
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
@@ -3059,7 +3144,7 @@ export function AdminSettingsPage({
           <div className="p-5 space-y-4">
             <div>
               <h3 className="text-lg font-semibold text-[#0A1F44]">
-                {activeBrandingPreview.greetingText || DEFAULT_GREETING}
+                {activeBrandingPreview.greetingText || adminGreeting}
               </h3>
               <p className="text-xs text-[#6B7280] mt-0.5">
                 Startbildschirm-Vorschau für {activeBrandingPreview.appName || DEFAULT_APP_NAME}

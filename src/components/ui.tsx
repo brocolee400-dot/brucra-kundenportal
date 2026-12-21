@@ -642,6 +642,8 @@ interface WorkspaceShellProps {
   searchValue?: string;
   onSearchChange?: (val: string) => void;
   headerAction?: ReactNode;
+  headerSwitchers?: ReactNode;
+  contextBar?: ReactNode;
   children: ReactNode;
 }
 
@@ -665,6 +667,8 @@ export function WorkspaceShell({
   searchValue = '',
   onSearchChange,
   headerAction,
+  headerSwitchers,
+  contextBar,
   children,
 }: WorkspaceShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -933,7 +937,7 @@ export function WorkspaceShell({
             >
               <Menu className="w-5 h-5" />
             </button>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm min-w-0 shrink-0">
               <span className="text-[#64748B] dark:text-slate-400 whitespace-nowrap shrink-0">
                 {areaLabel}
               </span>
@@ -944,10 +948,15 @@ export function WorkspaceShell({
                 {sectionLabel}
               </span>
             </nav>
+            {headerSwitchers && (
+              <div className="hidden xl:flex items-center gap-2 pl-2 border-l border-[#E5E9F0] dark:border-slate-800 shrink-0">
+                {headerSwitchers}
+              </div>
+            )}
           </div>
 
           {onSearchChange && (
-            <div className="hidden md:flex items-center relative flex-1 max-w-md mx-2">
+            <div className="hidden md:flex items-center relative flex-1 max-w-sm mx-2">
               <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 pointer-events-none" />
               <input
                 ref={searchRef}
@@ -1033,6 +1042,17 @@ export function WorkspaceShell({
             </div>
           </div>
         </header>
+
+        {(contextBar || headerSwitchers) && (
+          <div className="bg-white/90 dark:bg-[#0B1220]/90 border-b border-[#E5E9F0] dark:border-slate-800 px-4 sm:px-6 lg:px-7 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            {headerSwitchers && (
+              <div className="flex xl:hidden flex-wrap items-center gap-2 w-full sm:w-auto">
+                {headerSwitchers}
+              </div>
+            )}
+            {contextBar && <div className="flex flex-wrap items-center gap-2">{contextBar}</div>}
+          </div>
+        )}
 
         <main className="flex-1 px-4 sm:px-6 lg:px-7 py-6 max-w-[1440px] w-full mx-auto">
           {children}
